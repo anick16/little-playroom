@@ -233,7 +233,8 @@ function idle(){
   if(!hinted){
    hinted = true;
    if(cur.say){
-    const key = Playroom.audio.has(cur.say) ? cur.say : activePrefix + cur.say;
+    const prefixed = activePrefix + cur.say;
+    const key = Playroom.audio.has(prefixed) ? prefixed : cur.say;
     Playroom.audio.say(key);
    }
   }
