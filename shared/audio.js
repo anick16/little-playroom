@@ -276,27 +276,89 @@ function robot(fullKey, token){
  speakRaw(linesMap[fullKey], token);
 }
 
+/* ===== Bundled Cheerful Storybook Voice Pack (lazy-loaded MP3s) ===== */
+const packBuffers = {};
+const packInFlight = {};
+
+function keyToPackUrl(fullKey){
+ const slug = String(fullKey || '').replace(/:/g, '__').replace(/[^a-zA-Z0-9_-]/g, '_');
+ return 'audio/en/' + slug + '.mp3';
+}
+
+function hasMatchingPackClip(fullKey){
+ const pack = Playroom.voicePack;
+ if(!pack || !Object.prototype.hasOwnProperty.call(pack, fullKey)) return false;
+ // Skip bundled clip if prompt text was personalized (e.g. child's name)
+ return pack[fullKey] === linesMap[fullKey];
+}
+
+async function fetchPackBuffer(fullKey){
+ if(packBuffers[fullKey]) return packBuffers[fullKey];
+ if(packInFlight[fullKey]) return packInFlight[fullKey];
+ const url = keyToPackUrl(fullKey);
+ const p = (async () => {
+  const hasAbort = typeof AbortController !== 'undefined';
+  const ctrl = hasAbort ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 1800) : null;
+  try{
+   const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+   if(!res || !res.ok) return null;
+   const buf = await res.arrayBuffer();
+   if(buf && buf.byteLength > 256){
+    packBuffers[fullKey] = buf;
+    return buf;
+   }
+   return null;
+  }catch(e){
+   return null;
+  }finally{
+   if(timer) clearTimeout(timer);
+   delete packInFlight[fullKey];
+  }
+ })();
+ packInFlight[fullKey] = p;
+ return p;
+}
+
+async function playArrayBuffer(rawBuf, token){
+ if(!rawBuf) return false;
+ if(!ac) unlock();
+ if(!ac) return false;
+ try{
+  if(ac.state === 'suspended'){
+   try{ await ac.resume(); }catch(e){}
+  }
+  const decoded = await ac.decodeAudioData(rawBuf.slice(0));
+  if(token !== sayNo) return true; // superseded cleanly
+  const s = ac.createBufferSource();
+  s.buffer = decoded;
+  s.connect(ac.destination);
+  s.start();
+  playing = s;
+  return true;
+ }catch(e){
+  return false;
+ }
+}
+
 async function say(fullKey, force){
  last = fullKey;
  lastText = null;
  if(!voiceOn && !force) return;
  hush();
  const n = ++sayNo;
+ // 1. Parent recording in IndexedDB always wins
  if(clips[fullKey]){
-  if(!ac) unlock();
-  if(ac){
-   try{
-    const b = await ac.decodeAudioData(clips[fullKey].slice(0));
-    if(n !== sayNo) return;
-    const s = ac.createBufferSource();
-    s.buffer = b;
-    s.connect(ac.destination);
-    s.start();
-    playing = s;
-    return;
-   }catch(e){}
-  }
+  if(await playArrayBuffer(clips[fullKey], n)) return;
  }
+ // 2. Built-in cheerful storybook MP3 (lazy-loaded & SW-cached on first play)
+ if(hasMatchingPackClip(fullKey)){
+  const buf = await fetchPackBuffer(fullKey);
+  if(n !== sayNo) return;
+  if(buf && await playArrayBuffer(buf, n)) return;
+ }
+ // 3. Upgraded Web Speech fallback (personalized names, dynamic math, or uncached offline)
+ if(n !== sayNo) return;
  robot(fullKey, n);
 }
 
@@ -752,7 +814,7 @@ function initPanel(){
 
    const tip = document.createElement('p');
    tip.className = 'voice-tip';
-   tip.textContent = 'Tip for iPhone/iPad: for a warmer offline voice, download an Enhanced or Premium English voice in Settings \u2192 Accessibility \u2192 Spoken Content \u2192 Voices.';
+   tip.textContent = 'Game prompts use the built-in storybook voice by default (cached as you play). This setting picks the fallback voice for personalized child-name greetings and live math recaps.';
    persSec.append(tip);
   }
 
