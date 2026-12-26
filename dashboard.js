@@ -123,12 +123,15 @@ function newRibbonSvg(showLabels){
 
 /* ===== Treasure Box Categories & Item Definitions ===== */
 const SPACE_ITEMS = [
+ { id: 'mercury', key: 'space:mercury', label: 'MERCURY', say: 'space-explorer:mercury' },
+ { id: 'venus', key: 'space:venus', label: 'VENUS', say: 'space-explorer:venus' },
+ { id: 'earth', key: 'space:earth', label: 'EARTH', say: 'space-explorer:earth' },
  { id: 'moon', key: 'space:moon', label: 'MOON', say: 'space-explorer:moon' },
  { id: 'mars', key: 'space:mars', label: 'MARS', say: 'space-explorer:mars' },
  { id: 'jupiter', key: 'space:jupiter', label: 'JUPITER', say: 'space-explorer:jupiter' },
  { id: 'saturn', key: 'space:saturn', label: 'SATURN', say: 'space-explorer:saturn' },
+ { id: 'uranus', key: 'space:uranus', label: 'URANUS', say: 'space-explorer:uranus' },
  { id: 'neptune', key: 'space:neptune', label: 'NEPTUNE', say: 'space-explorer:neptune' },
- { id: 'earth', key: 'space:earth', label: 'EARTH', say: 'space-explorer:earth' },
  { id: 'custom', key: 'space:custom', label: 'MY PLANET', say: 'space-explorer:builder', isCustom: true }
 ];
 
@@ -530,7 +533,7 @@ function mount(ctx){
    : STAR_ITEMS;
 
   let cols = 4;
-  if(activeTab === 'space') cols = wide ? 4 : 3;
+  if(activeTab === 'space') cols = wide ? 5 : 4;
   else if(activeTab === 'ocean') cols = wide ? 5 : 4;
   else cols = wide ? 5 : 3;
 
@@ -556,13 +559,19 @@ function mount(ctx){
    const artY = showLabels && unlocked ? -slotH * 0.08 : 0;
 
    let artHtml = '';
+   const tMeta = progress ? progress.getTreasure(item.key) : null;
    if(activeTab === 'space'){
     const raw = item.isCustom
      ? (Playroom.spaceArt ? Playroom.spaceArt.customPlanetSvg(artR * 0.92) : `<circle r="${artR * 0.8}" fill="#A471F5"/>`)
      : (Playroom.spaceArt ? Playroom.spaceArt.planetSvg(item.id, artR) : `<circle r="${artR * 0.8}" fill="#69B4FF"/>`);
     artHtml = unlocked ? raw : `<g opacity=".26">${raw}</g>`;
    }else if(activeTab === 'ocean'){
-    if(item.isPhoto && Playroom.oceanArt && Playroom.oceanArt.whalePhotoCardSvg){
+    const isPhoto = item.isPhoto || (tMeta && tMeta.photo);
+    if(isPhoto && Playroom.oceanArt && Playroom.oceanArt.photoCardSvg){
+     const photoScale = (artR / 56) * 0.92;
+     const raw = `<g transform="rotate(-4)">${Playroom.oceanArt.photoCardSvg(item.id, photoScale, false)}</g>`;
+     artHtml = unlocked ? raw : `<g filter="url(#odSil)" opacity=".65">${raw}</g>`;
+    }else if(item.isPhoto && Playroom.oceanArt && Playroom.oceanArt.whalePhotoCardSvg){
      const photoScale = (artR / 56) * 0.92;
      const raw = `<g transform="rotate(-4)">${Playroom.oceanArt.whalePhotoCardSvg(photoScale)}</g>`;
      artHtml = unlocked ? raw : `<g filter="url(#odSil)" opacity=".65">${raw}</g>`;
@@ -639,10 +648,20 @@ function mount(ctx){
      Playroom.audio.say(item.say, true);
     }else if(activeTab === 'space'){
      Playroom.audio.snd.ding();
-     Playroom.audio.say(item.say, true);
+     const kidKey = 'kid:space:' + item.id;
+     if(Playroom.audio.hasClip && Playroom.audio.hasClip(kidKey)){
+      Playroom.audio.playClip(kidKey, true);
+     }else{
+      Playroom.audio.say(item.say, true);
+     }
     }else{
      Playroom.audio.snd.splash();
-     Playroom.audio.say('ocean-dive:' + item.id, true);
+     const kidKey = 'kid:ocean:' + item.id;
+     if(Playroom.audio.hasClip && Playroom.audio.hasClip(kidKey)){
+      Playroom.audio.playClip(kidKey, true);
+     }else{
+      Playroom.audio.say('ocean-dive:' + item.id, true);
+     }
     }
    };
   });

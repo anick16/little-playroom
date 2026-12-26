@@ -102,6 +102,7 @@ let voiceOn = true;
 let clips = {};
 let playing = null;
 let last = 'hub:home';
+let lastText = null;
 let db = null;
 let sayNo = 0;
 
@@ -162,8 +163,7 @@ function hush(){
  }
 }
 
-function robot(fullKey){
- const text = linesMap[fullKey];
+function speakRaw(text){
  if(!text || !('speechSynthesis' in window)) return;
  const u = new SpeechSynthesisUtterance(text);
  u.lang = 'en-US';
@@ -175,29 +175,184 @@ function robot(fullKey){
  try{ speechSynthesis.speak(u); }catch(e){}
 }
 
+function robot(fullKey){
+ speakRaw(linesMap[fullKey]);
+}
+
 async function say(fullKey, force){
  last = fullKey;
+ lastText = null;
  if(!voiceOn && !force) return;
  hush();
  const n = ++sayNo;
- if(clips[fullKey] && ac){
-  try{
-   const b = await ac.decodeAudioData(clips[fullKey].slice(0));
-   if(n !== sayNo) return;
-   const s = ac.createBufferSource();
-   s.buffer = b;
-   s.connect(ac.destination);
-   s.start();
-   playing = s;
-   return;
-  }catch(e){}
+ if(clips[fullKey]){
+  if(!ac) unlock();
+  if(ac){
+   try{
+    const b = await ac.decodeAudioData(clips[fullKey].slice(0));
+    if(n !== sayNo) return;
+    const s = ac.createBufferSource();
+    s.buffer = b;
+    s.connect(ac.destination);
+    s.start();
+    playing = s;
+    return;
+   }catch(e){}
+  }
  }
  robot(fullKey);
 }
 
+function sayText(text, force){
+ if(!text) return;
+ lastText = text;
+ if(!voiceOn && !force) return;
+ hush();
+ ++sayNo;
+ speakRaw(text);
+}
+
 function repeat(){
  unlock();
- say(last, true);
+ if(lastText) sayText(lastText, true);
+ else say(last, true);
+}
+
+function hasClip(fullKey){
+ return !!clips[fullKey];
+}
+
+function deleteClip(fullKey){
+ if(!fullKey) return;
+ delete clips[fullKey];
+ try{ db && store('readwrite').delete(fullKey); }catch(e){}
+}
+
+async function playClip(fullKey, force){
+ if(!fullKey || !clips[fullKey]) return false;
+ if(!voiceOn && !force) return false;
+ last = fullKey;
+ lastText = null;
+ if(!ac) unlock();
+ if(!ac) return false;
+ hush();
+ const n = ++sayNo;
+ try{
+  const b = await ac.decodeAudioData(clips[fullKey].slice(0));
+  if(n !== sayNo) return false;
+  const s = ac.createBufferSource();
+  s.buffer = b;
+  s.connect(ac.destination);
+  s.start();
+  playing = s;
+  return true;
+ }catch(e){
+  return false;
+ }
+}
+
+/* ===== In-game Kid Mic recording (separate kid:* keys) ===== */
+let kidRec = null;
+let kidRecKey = null;
+let kidStream = null;
+let kidTimer = null;
+let kidDiscard = false;
+
+function stopKidRecord(discard){
+ if(discard !== undefined) kidDiscard = !!discard;
+ clearTimeout(kidTimer);
+ kidTimer = null;
+ if(kidRec){
+  try{
+   if(kidRec.state !== 'inactive') kidRec.stop();
+  }catch(e){}
+ }
+ if(kidStream){
+  try{ kidStream.getTracks().forEach(t => t.stop()); }catch(e){}
+  kidStream = null;
+ }
+ if(discard){
+  kidRec = null;
+  kidRecKey = null;
+ }
+}
+
+function isKidRecording(){
+ return { active: !!kidRec, key: kidRecKey };
+}
+
+async function startKidRecord(fullKey, opts){
+ opts = opts || {};
+ if(rec){
+  try{ rec.stop(); }catch(e){}
+ }
+ if(kidRec){
+  stopKidRecord(true);
+ }
+ if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){
+  if(opts.onError) opts.onError('unsupported');
+  return false;
+ }
+ let st;
+ try{
+  st = await navigator.mediaDevices.getUserMedia({ audio: true });
+ }catch(e){
+  if(opts.onError) opts.onError('permission');
+  return false;
+ }
+ hush();
+ const parts = [];
+ kidDiscard = false;
+ kidStream = st;
+ kidRecKey = fullKey;
+ let localRec;
+ try{
+  localRec = new MediaRecorder(st);
+ }catch(e){
+  try{ st.getTracks().forEach(t => t.stop()); }catch(_){}
+  kidStream = null;
+  kidRecKey = null;
+  if(opts.onError) opts.onError('unsupported');
+  return false;
+ }
+ kidRec = localRec;
+ localRec.ondataavailable = e => {
+  if(e.data && e.data.size > 0) parts.push(e.data);
+ };
+ localRec.onstop = async () => {
+  clearTimeout(kidTimer);
+  kidTimer = null;
+  try{ st.getTracks().forEach(t => t.stop()); }catch(e){}
+  if(kidStream === st) kidStream = null;
+  const shouldDiscard = kidDiscard;
+  const savedKey = fullKey;
+  if(kidRec === localRec){
+   kidRec = null;
+   kidRecKey = null;
+  }
+  if(!shouldDiscard && parts.length){
+   try{
+    const buf = await new Blob(parts).arrayBuffer();
+    if(buf && buf.byteLength){
+     clips[savedKey] = buf;
+     if(db){
+      try{ store('readwrite').put(buf, savedKey); }catch(e){}
+     }
+     if(opts.onStop) opts.onStop(true, savedKey);
+     return;
+    }
+   }catch(e){}
+  }
+  if(opts.onStop) opts.onStop(false, savedKey);
+ };
+ localRec.start();
+ const maxMs = opts.maxMs || 10000;
+ kidTimer = setTimeout(() => {
+  if(kidRec === localRec){
+   stopKidRecord(false);
+  }
+ }, maxMs);
+ return true;
 }
 
 /* ===== Voice Pack Export / Import (chunked base64) ===== */
@@ -690,7 +845,14 @@ Playroom.audio = {
  setLine,
  hush,
  say,
+ sayText,
  repeat,
+ hasClip,
+ playClip,
+ deleteClip,
+ startKidRecord,
+ stopKidRecord,
+ isKidRecording,
  exportVoices,
  importVoices,
  has: fullKey => Object.prototype.hasOwnProperty.call(linesMap, fullKey),

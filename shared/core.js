@@ -293,8 +293,81 @@ function clearAll(){
  hinted = false;
 }
 
+function escapeXml(str){
+ return String(str || '').replace(/[<>&'"]/g, c => ({
+  '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;'
+ }[c]));
+}
+
+/* Reusable sight-word pill banner (respects Grown-ups big word labels toggle) */
+function wordBanner(parent, text, opts = {}){
+ const show = opts.always || (Playroom.progress ? Playroom.progress.getWordLabels() : true);
+ if(!show || !parent) return null;
+ const wide = view.W >= 860;
+ const x = opts.x !== undefined ? opts.x : 0;
+ const y = opts.y !== undefined ? opts.y : (-view.cy + (wide ? 52 : 66));
+ const bg = opts.bg || '#1A265C';
+ const stroke = opts.stroke || '#FFCF33';
+ const textColor = opts.textColor || '#FFF8DC';
+ const act = opts.act || 'wordBanner';
+
+ function buildInner(txt, bdg){
+  const upper = String(txt || '').toUpperCase();
+  const hasBadge = !!bdg;
+  const maxW = opts.maxW || (wide ? 460 : 390);
+  let fs = opts.fontSize || (wide ? 30 : 26);
+  const badgeReserve = hasBadge ? 48 : 0;
+  const estW = upper.length * fs * 0.68 + 46 + badgeReserve;
+  if(estW > maxW){
+   fs = Math.max(17, fs * (maxW / estW));
+  }
+  const pillW = Math.min(maxW, Math.max(150, upper.length * fs * 0.68 + 46 + badgeReserve));
+  const pillH = opts.height || (wide ? 58 : 54);
+  const rx = pillH / 2;
+  const textX = hasBadge ? 18 : 0;
+  const badgeHtml = hasBadge
+   ? `<g transform="translate(${(-pillW / 2 + rx).toFixed(1)} 0)">
+      <circle r="${(rx - 7).toFixed(1)}" fill="#FFCF33"/>
+      <text y="${(fs * 0.25).toFixed(1)}" text-anchor="middle" font-size="${Math.round(Math.min(20, fs * 0.72))}" font-weight="900" fill="#1A265C" style="font-family:inherit">${escapeXml(bdg)}</text>
+     </g>`
+   : '';
+  return `<g data-act="${escapeXml(act)}" style="cursor:pointer">
+   <rect x="${(-pillW / 2).toFixed(1)}" y="${(-pillH / 2 + 4).toFixed(1)}" width="${pillW.toFixed(1)}" height="${pillH}" rx="${rx}" fill="#0A102E" opacity=".38"/>
+   <rect x="${(-pillW / 2).toFixed(1)}" y="${(-pillH / 2).toFixed(1)}" width="${pillW.toFixed(1)}" height="${pillH}" rx="${rx}" fill="${bg}" fill-opacity=".92" stroke="${stroke}" stroke-width="4"/>
+   ${badgeHtml}
+   <text x="${textX}" y="${(fs * 0.34).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}" font-weight="900" fill="${textColor}" style="font-family:inherit;letter-spacing:1px">${escapeXml(upper)}</text>
+  </g>`;
+ }
+
+ const node = G(parent, `<g class="word-pop">${buildInner(text, opts.badge)}</g>`, x, y);
+ let curText = text;
+ let curBadge = opts.badge || '';
+ return {
+  node,
+  pop(){
+   if(!node || !node.isConnected) return;
+   const inner = node.firstChild;
+   if(inner && inner.classList){
+    inner.classList.remove('word-pop');
+    void inner.getBBox;
+    node.innerHTML = `<g class="word-pop">${buildInner(curText, curBadge)}</g>`;
+   }else{
+    node.innerHTML = `<g class="word-pop">${buildInner(curText, curBadge)}</g>`;
+   }
+  },
+  update(newText, newBadge){
+   curText = newText;
+   if(newBadge !== undefined) curBadge = newBadge;
+   if(node && node.isConnected){
+    node.innerHTML = `<g class="word-pop">${buildInner(curText, curBadge)}</g>`;
+   }
+  }
+ };
+}
+
 function resetStage(){
  clearAll();
+ if(Playroom.audio && Playroom.audio.stopKidRecord) Playroom.audio.stopKidRecord(true);
  Playroom.audio.hush();
  cur = null;
  backdropFn = null;
@@ -402,7 +475,8 @@ function openGame(id){
   pick,
   clamp,
   calm,
-  ring
+  ring,
+  wordBanner
  };
  game.mount(ctx);
  layout();
@@ -482,8 +556,12 @@ function boot(){
 
  addEventListener('resize', layout);
  document.addEventListener('visibilitychange', () => {
-  if(document.hidden) Playroom.audio.hush();
-  else Playroom.audio.unlock();
+  if(document.hidden){
+   if(Playroom.audio && Playroom.audio.stopKidRecord) Playroom.audio.stopKidRecord(true);
+   Playroom.audio.hush();
+  }else{
+   Playroom.audio.unlock();
+  }
  });
 
  Playroom.audio.initPanel();
@@ -511,6 +589,7 @@ Object.assign(Playroom, {
  big,
  showOK,
  positionOK,
+ wordBanner,
  HAND,
  ring,
  idle,

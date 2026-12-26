@@ -2,97 +2,90 @@
 'use strict';
 
 const Playroom = window.Playroom = window.Playroom || {};
+const SE = Playroom.spaceExplorer = Playroom.spaceExplorer || {};
+const D = SE.data;
+const A = SE.art;
 
-/* ===== Spoken prompts (auto-prefixed with 'space-explorer:') ===== */
-const LINES = {
- home: 'Fly the rocket to a planet!',
- moon: 'On the Moon, you can jump super high!',
- mars: 'Mars is the red planet! Drive the rover to dig!',
- jupiter: 'Jupiter is the biggest planet! Swirl the giant storm!',
- saturn: 'Saturn has sparkly icy rings! Slide around!',
- neptune: 'Neptune has the fastest wind! Fly the kite!',
- earth: 'Earth is our home! Spin it from day to night!',
- builder: 'Build your own silly planet!',
- sticker: 'Yay! You got a new sticker!',
- bunny: 'Bunny is flying the rocket!',
- frog: 'Frog is flying the rocket!',
- alien: 'Beep boop! A silly space alien!'
-};
+const {
+ LINES,
+ SOLAR_ORDER,
+ PLANET_IDS,
+ COUNT_WORDS,
+ WORLDS,
+ MISSIONS,
+ BUILD_COLORS,
+ BUILD_PATTERNS,
+ BUILD_RINGS,
+ ALIEN_TYPES,
+ MARS_SURPRISES,
+ colorById,
+ loadState,
+ saveState
+} = D;
 
-const PLANET_IDS = ['moon', 'mars', 'jupiter', 'saturn', 'neptune', 'earth'];
-const STORAGE_KEY = 'se-state-v1';
+const {
+ GAME_DEFS,
+ STAR_SHAPE,
+ pilotHeadSvg,
+ pilotSpaceSvg,
+ rocketSvg,
+ planetMiniSvg,
+ alienSvg,
+ renderRingSvg,
+ renderPatternSvg,
+ renderCustomPlanet,
+ makeStars,
+ starsMarkup,
+ passportIconSvg,
+ micIconSvg,
+ speakerIconSvg,
+ landRocketIconSvg,
+ CARD_ICON_SVG
+} = A;
 
-/* ===== Builder palettes & options ===== */
-const BUILD_COLORS = [
- { id: 'berry', fill: '#F0507E', dark: '#C43260', light: '#FF8FB0' },
- { id: 'mango', fill: '#FF9A3C', dark: '#D9731A', light: '#FFC98A' },
- { id: 'lemon', fill: '#FFD93D', dark: '#D9AD14', light: '#FFF099' },
- { id: 'mint', fill: '#57D1A4', dark: '#309E77', light: '#A2F0D3' },
- { id: 'sky', fill: '#52B4FF', dark: '#2982CC', light: '#A8DAFF' },
- { id: 'grape', fill: '#A471F5', dark: '#7743C9', light: '#D1B5FF' }
-];
-const BUILD_PATTERNS = ['plain', 'spots', 'stripes', 'swirls', 'hearts'];
-const BUILD_RINGS = ['none', 'gold', 'rainbow', 'ice', 'stars'];
-const ALIEN_TYPES = ['blob', 'cyclops', 'antenna', 'star', 'octo'];
-
-const DEFAULT_CUSTOM = {
- color: 'grape',
- pattern: 'spots',
- ring: 'rainbow',
- aliens: [
-  { type: 'blob', x: -34, y: -22 },
-  { type: 'antenna', x: 38, y: -62 }
- ]
-};
-
-const colorById = id => BUILD_COLORS.find(c => c.id === id) || BUILD_COLORS[0];
-
-/* ===== Persistence ===== */
-function freshState(){
- return {
-  pilot: 'bunny',
-  stickers: { moon: false, mars: false, jupiter: false, saturn: false, neptune: false, earth: false },
-  customEdited: false,
-  custom: {
-   color: DEFAULT_CUSTOM.color,
-   pattern: DEFAULT_CUSTOM.pattern,
-   ring: DEFAULT_CUSTOM.ring,
-   aliens: DEFAULT_CUSTOM.aliens.map(a => ({ type: a.type, x: a.x, y: a.y }))
-  }
- };
+/* ===== Small XML & SVG text wrapping helpers ===== */
+function escapeXml(str){
+ return String(str || '').replace(/[<>&'"]/g, c => ({
+  '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;'
+ }[c]));
 }
 
-function loadState(){
- const base = freshState();
- try{
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if(!raw) return base;
-  const parsed = JSON.parse(raw);
-  if(parsed && (parsed.pilot === 'bunny' || parsed.pilot === 'frog')) base.pilot = parsed.pilot;
-  if(parsed && parsed.customEdited) base.customEdited = true;
-  if(parsed && parsed.stickers && typeof parsed.stickers === 'object'){
-   for(const id of PLANET_IDS){
-    if(parsed.stickers[id]) base.stickers[id] = true;
-   }
+function wrapTextLines(text, maxChars = 34, maxLines = 3){
+ const words = String(text || '').split(/\s+/).filter(Boolean);
+ const lines = [];
+ let cur = '';
+ for(const w of words){
+  const next = cur ? cur + ' ' + w : w;
+  if(next.length > maxChars && cur){
+   lines.push(cur);
+   cur = w;
+   if(lines.length === maxLines - 1) break;
+  }else{
+   cur = next;
   }
-  if(parsed && parsed.custom && typeof parsed.custom === 'object'){
-   const c = parsed.custom;
-   if(BUILD_COLORS.some(x => x.id === c.color)) base.custom.color = c.color;
-   if(BUILD_PATTERNS.includes(c.pattern)) base.custom.pattern = c.pattern;
-   if(BUILD_RINGS.includes(c.ring)) base.custom.ring = c.ring;
-   if(Array.isArray(c.aliens)){
-    base.custom.aliens = c.aliens
-     .filter(a => a && ALIEN_TYPES.includes(a.type) && Number.isFinite(a.x) && Number.isFinite(a.y))
-     .slice(0, 10)
-     .map(a => ({ type: a.type, x: a.x, y: a.y }));
-   }
-  }
- }catch(e){}
- return base;
+ }
+ if(cur && lines.length < maxLines){
+  const usedWords = lines.join(' ').split(/\s+/).filter(Boolean).length;
+  const rest = words.slice(usedWords).join(' ');
+  lines.push(rest || cur);
+ }
+ return lines.length ? lines : [''];
 }
 
-function saveState(st){
- try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); }catch(e){}
+function countWord(n){
+ if(n >= 1 && n <= COUNT_WORDS.length) return COUNT_WORDS[n - 1];
+ return String(n) + '!';
+}
+
+function speakLine(text){
+ if(!text) return;
+ if(Playroom.audio && Playroom.audio.sayText){
+  Playroom.audio.sayText(text, true);
+ }
+}
+
+function showWordLabels(){
+ return Playroom.progress ? Playroom.progress.getWordLabels() : true;
 }
 
 /* ===== Space audio helpers ===== */
@@ -123,7 +116,7 @@ function sfx(){
    tone(f, .18, 'sine', .1, 0, f * 1.35);
   },
   slide: (i = 0) => {
-   const notes = [523, 587, 659, 784, 880, 1047, 1175];
+   const notes = [523, 587, 659, 784, 880, 1047, 1175, 1318];
    const f = notes[i % notes.length];
    tone(f, .28, 'sine', .16, 0, f * 1.03);
    tone(f * 2, .16, 'triangle', .06);
@@ -131,6 +124,22 @@ function sfx(){
   wind: () => {
    noise(.45, 1650, .12);
    tone(620, .22, 'sine', .07, .04, 940);
+  },
+  geyser: (i = 0) => {
+   const base = 420 + (i % 6) * 70;
+   noise(.28, 2100, .12);
+   tone(base, .22, 'sine', .16, 0, base * 1.85);
+   tone(base * 1.5, .26, 'triangle', .1, .08, base * 2.1);
+  },
+  volcano: () => {
+   noise(.26, 520, .18);
+   tone(180, .18, 'sine', .2, 0, 320);
+   tone(360, .24, 'triangle', .14, .09, 640);
+  },
+  iceRoll: (pitch = 1) => {
+   const f = 520 * Math.max(.75, Math.min(1.85, pitch));
+   tone(f, .22, 'triangle', .12, 0, f * 1.18);
+   tone(f * 1.5, .14, 'sine', .06, .04);
   },
   chimeDay: () => {
    tone(523, .3, 'triangle', .15, 0);
@@ -146,361 +155,14 @@ function sfx(){
    tone(480, .1, 'square', .06, 0, 920);
    tone(760, .12, 'sine', .12, .08, 520);
    tone(620, .14, 'triangle', .1, .18, 1080);
+  },
+  missionDone: () => {
+   [523, 659, 784, 1047, 1319].forEach((f, i) => {
+    tone(f, .32, i % 2 === 0 ? 'triangle' : 'sine', .2, i * .09);
+   });
   }
  };
 }
-
-/* ===== Shared SVG Defs ===== */
-const GAME_DEFS = `
-<radialGradient id="seSpaceBg" cx="35%" cy="42%" r="80%">
- <stop offset="0%" stop-color="#293978"/>
- <stop offset="55%" stop-color="#19224D"/>
- <stop offset="100%" stop-color="#0F1433"/>
-</radialGradient>
-<radialGradient id="seSunGlow" cx="50%" cy="50%" r="50%">
- <stop offset="0%" stop-color="#FFE680" stop-opacity=".95"/>
- <stop offset="55%" stop-color="#FFB347" stop-opacity=".35"/>
- <stop offset="100%" stop-color="#FF9A3C" stop-opacity="0"/>
-</radialGradient>
-<radialGradient id="seGlowWhite" cx="50%" cy="50%" r="50%">
- <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".8"/>
- <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
-</radialGradient>
-<linearGradient id="seRainbow" x1="0" y1="0" x2="1" y2="0">
- <stop offset="0%" stop-color="#FF5E7E"/>
- <stop offset="25%" stop-color="#FFB84D"/>
- <stop offset="50%" stop-color="#FFE761"/>
- <stop offset="75%" stop-color="#5CE1A8"/>
- <stop offset="100%" stop-color="#69B4FF"/>
-</linearGradient>
-<linearGradient id="seJupiterGrad" x1="0" y1="0" x2="0" y2="1">
- <stop offset="0%" stop-color="#D99B6C"/>
- <stop offset="20%" stop-color="#F6DFB8"/>
- <stop offset="40%" stop-color="#D97B4A"/>
- <stop offset="60%" stop-color="#F5CE99"/>
- <stop offset="80%" stop-color="#C97045"/>
- <stop offset="100%" stop-color="#E7BA8D"/>
-</linearGradient>
-<linearGradient id="seSaturnGrad" x1="0" y1="0" x2="0" y2="1">
- <stop offset="0%" stop-color="#EBD196"/>
- <stop offset="45%" stop-color="#F8E7B9"/>
- <stop offset="100%" stop-color="#D1AB63"/>
-</linearGradient>
-<linearGradient id="seMarsSky" x1="0" y1="0" x2="0" y2="1">
- <stop offset="0%" stop-color="#5C365A"/>
- <stop offset="45%" stop-color="#C46A5A"/>
- <stop offset="100%" stop-color="#F4B082"/>
-</linearGradient>
-<linearGradient id="seNeptuneSky" x1="0" y1="0" x2="0" y2="1">
- <stop offset="0%" stop-color="#14235E"/>
- <stop offset="55%" stop-color="#2255A6"/>
- <stop offset="100%" stop-color="#48A3E0"/>
-</linearGradient>
-<linearGradient id="seMoonSky" x1="0" y1="0" x2="0" y2="1">
- <stop offset="0%" stop-color="#0E1436"/>
- <stop offset="65%" stop-color="#1D2758"/>
- <stop offset="100%" stop-color="#2E3D75"/>
-</linearGradient>
-<clipPath id="seEarthClip"><circle cx="0" cy="0" r="175"/></clipPath>
-<clipPath id="seJupiterClip"><circle cx="0" cy="0" r="245"/></clipPath>
-<clipPath id="seBuildClip"><circle cx="0" cy="0" r="136"/></clipPath>
-<clipPath id="seIconBuildClip"><circle cx="0" cy="0" r="46"/></clipPath>`;
-
-/* ===== Reusable SVG Art ===== */
-const STAR_SHAPE = (r = 12, fill = '#FFCF33') =>
- `<path d="M0 ${-r}l${(r * .29).toFixed(1)} ${(r * .61).toFixed(1)} ${(r * .67).toFixed(1)} ${(r * .09).toFixed(1)} ${(-r * .49).toFixed(1)} ${(r * .47).toFixed(1)} ${(r * .12).toFixed(1)} ${(r * .66).toFixed(1)} ${(-r * .59).toFixed(1)} ${(-r * .32).toFixed(1)} ${(-r * .59).toFixed(1)} ${(r * .32).toFixed(1)} ${(r * .12).toFixed(1)} ${(-r * .66).toFixed(1)} ${(-r * .49).toFixed(1)} ${(-r * .47).toFixed(1)} ${(r * .67).toFixed(1)} ${(-r * .09).toFixed(1)}z" fill="${fill}"/>`;
-
-function pilotHeadSvg(pilot, scale = 1){
- const ch = Playroom.characters && Playroom.characters[pilot];
- if(ch && ch.render){
-  return `<g transform="scale(${scale}) translate(0 78)">${ch.render(false)}</g>`;
- }
- // Simple fallback head if characters helper isn't present
- if(pilot === 'frog'){
-  return `<g transform="scale(${scale})"><circle cx="-18" cy="-24" r="12" fill="#6CBF5B"/><circle cx="18" cy="-24" r="12" fill="#6CBF5B"/><ellipse rx="32" ry="26" fill="#6CBF5B"/><circle cx="-12" cy="-6" r="4" fill="#2B2440"/><circle cx="12" cy="-6" r="4" fill="#2B2440"/></g>`;
- }
- return `<g transform="scale(${scale})"><ellipse cx="-18" cy="-26" rx="9" ry="18" fill="#F4EFF7"/><ellipse cx="18" cy="-26" rx="9" ry="18" fill="#F4EFF7"/><ellipse rx="30" ry="26" fill="#F4EFF7"/><circle cx="-11" cy="-4" r="4" fill="#2B2440"/><circle cx="11" cy="-4" r="4" fill="#2B2440"/></g>`;
-}
-
-function pilotSpaceSvg(pilot, s = 1){
- const ch = Playroom.characters && Playroom.characters[pilot];
- const suitColor = pilot === 'frog' ? '#FFCE3A' : '#FF79A8';
- const bodyColor = pilot === 'frog' ? '#6CBF5B' : '#F4EFF7';
- const head = ch ? `<g transform="translate(0 -12) scale(.56)">${ch.render(false)}</g>` : pilotHeadSvg(pilot, .7);
- return `<g transform="scale(${s})">
-  <rect x="-28" y="-34" width="56" height="44" rx="18" fill="#E3EDF7" stroke="#9DB3CC" stroke-width="4"/>
-  <path d="M-24 2Q-28 52 0 54T24 2z" fill="#fff" stroke="#9DB3CC" stroke-width="4"/>
-  <rect x="-18" y="8" width="36" height="22" rx="8" fill="${suitColor}"/>
-  <circle cx="-10" cy="19" r="3.5" fill="#fff"/><circle cx="10" cy="19" r="3.5" fill="#4AD295"/>
-  <rect x="-34" y="8" width="16" height="30" rx="8" fill="#fff" stroke="#9DB3CC" stroke-width="3.5" transform="rotate(18 -26 12)"/>
-  <rect x="18" y="8" width="16" height="30" rx="8" fill="#fff" stroke="#9DB3CC" stroke-width="3.5" transform="rotate(-18 26 12)"/>
-  <circle cx="-32" cy="36" r="8" fill="${suitColor}"/>
-  <circle cx="32" cy="36" r="8" fill="${suitColor}"/>
-  <rect x="-20" y="48" width="16" height="24" rx="8" fill="#fff" stroke="#9DB3CC" stroke-width="3.5"/>
-  <rect x="4" y="48" width="16" height="24" rx="8" fill="#fff" stroke="#9DB3CC" stroke-width="3.5"/>
-  <ellipse cx="-12" cy="70" rx="12" ry="7" fill="#5C76C9"/>
-  <ellipse cx="12" cy="70" rx="12" ry="7" fill="#5C76C9"/>
-  <g transform="translate(0 -12)">
-   <circle cy="-36" r="56" fill="#BFE7FF" fill-opacity=".28" stroke="#D9F0FF" stroke-width="5"/>
-   ${head}
-   <path d="M-36 -66q12-20 30-16" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".7"/>
-   <ellipse cy="10" rx="40" ry="12" fill="${suitColor}" stroke="#fff" stroke-width="3"/>
-   <circle cx="0" cy="-36" r="56" fill="none" stroke="#fff" stroke-width="2" opacity=".45"/>
-   <circle cx="0" cy="-88" r="0" fill="${bodyColor}"/>
-  </g>
- </g>`;
-}
-
-function rocketSvg(pilot, s = 1, showFlame = true){
- const flame = showFlame
-  ? '<g class="se-flame"><path d="M-16 56Q0 108 16 56z" fill="#FF8A2B"/><path d="M-9 56Q0 88 9 56z" fill="#FFE66D"/></g>'
-  : '';
- return `<g transform="scale(${s})">
-  ${flame}
-  <path d="M-30 16L-54 54L-22 46z" fill="#E5432D" stroke="#B82C1B" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M30 16L54 54L22 46z" fill="#E5432D" stroke="#B82C1B" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M-24 50h48l6 10h-60z" fill="#5C76C9"/>
-  <path d="M0 -84Q36 -40 30 50H-30Q-36 -40 0 -84z" fill="#F5F8FC" stroke="#8FA5C4" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M0 -84Q22 -56 26 -24H-26Q-22 -56 0 -84z" fill="#E5432D"/>
-  <rect x="-29" y="34" width="58" height="12" rx="4" fill="#FFCF33"/>
-  <circle cx="0" cy="4" r="21" fill="#3B5B99" stroke="#FFD95E" stroke-width="5"/>
-  <g transform="translate(0 13) scale(.19)">${Playroom.characters && Playroom.characters[pilot] ? Playroom.characters[pilot].render(false) : ''}</g>
-  <path d="M-12 -8q6-8 14-6" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" opacity=".55"/>
- </g>`;
-}
-
-/* ===== Planet Mini Icons (for Map, Sticker Tray & Card) ===== */
-function planetMiniSvg(id, r = 46){
- const k = r / 46;
- switch(id){
-  case 'moon':
-   return `<g transform="scale(${k})">
-    <circle r="46" fill="#DCE2EE"/>
-    <circle cx="-16" cy="-12" r="11" fill="#BFC9DC"/>
-    <circle cx="18" cy="10" r="13" fill="#BFC9DC"/>
-    <circle cx="12" cy="-22" r="7" fill="#BFC9DC"/>
-    <circle cx="-14" cy="22" r="6" fill="#BFC9DC"/>
-    <circle cx="-18" cy="-14" r="8" fill="#CFD7E6"/>
-    <circle cx="16" cy="8" r="9.5" fill="#CFD7E6"/>
-    <ellipse cx="-18" cy="-26" rx="10" ry="5" fill="#fff" opacity=".5" transform="rotate(-25 -18 -26)"/>
-   </g>`;
-  case 'mars':
-   return `<g transform="scale(${k})">
-    <circle r="46" fill="#E56846"/>
-    <path d="M-38 -14Q-10 -24 22 -8Q36 -2 44 -10A46 46 0 0 0 -38 -14z" fill="#F08A64" opacity=".65"/>
-    <ellipse cx="-14" cy="10" rx="13" ry="8" fill="#C44D31" opacity=".65"/>
-    <circle cx="18" cy="18" r="8" fill="#C44D31" opacity=".6"/>
-    <circle cx="16" cy="-16" r="6" fill="#C44D31" opacity=".5"/>
-    <ellipse cx="-16" cy="-24" rx="10" ry="5" fill="#FFD1BD" opacity=".45" transform="rotate(-20 -16 -24)"/>
-   </g>`;
-  case 'jupiter':
-   return `<g transform="scale(${k})">
-    <circle r="46" fill="#E6BE94"/>
-    <path d="M-43 -18H43M-46 -2H46M-43 16H43" stroke="#C96F46" stroke-width="9" opacity=".82"/>
-    <path d="M-37 -28H37M-45 8H45" stroke="#F8E7CA" stroke-width="6" opacity=".85"/>
-    <ellipse cx="14" cy="12" rx="13" ry="8" fill="#D94F3D" stroke="#F5B298" stroke-width="2.5"/>
-    <circle r="46" fill="none" stroke="#B56E48" stroke-width="2" opacity=".3"/>
-   </g>`;
-  case 'saturn':
-   return `<g transform="scale(${k})">
-    <ellipse cx="0" cy="4" rx="68" ry="18" fill="none" stroke="#E5BA63" stroke-width="11" transform="rotate(-16)" opacity=".75"/>
-    <circle r="38" fill="url(#seSaturnGrad)"/>
-    <path d="M-36 -8H36M-38 4H38" stroke="#D1A254" stroke-width="5" opacity=".55"/>
-    <path d="M-66 10A68 18 -16 0 0 66 -10" fill="none" stroke="#F5D993" stroke-width="11" stroke-linecap="round"/>
-    <path d="M-56 10A58 14 -16 0 0 56 -8" fill="none" stroke="#D9A84E" stroke-width="4" opacity=".65"/>
-   </g>`;
-  case 'neptune':
-   return `<g transform="scale(${k})">
-    <circle r="46" fill="#3270D6"/>
-    <path d="M-44 -14Q-10 -24 22 -8Q38 0 45 -6" fill="none" stroke="#6EC4FF" stroke-width="7" stroke-linecap="round" opacity=".7"/>
-    <path d="M-42 12Q-8 22 24 6Q36 0 44 4" fill="none" stroke="#204BA1" stroke-width="8" stroke-linecap="round" opacity=".65"/>
-    <ellipse cx="-14" cy="2" rx="10" ry="6" fill="#1B3C82" opacity=".65"/>
-    <path d="M-24 -22Q-8 -30 8 -24" stroke="#C5ECFF" stroke-width="4" fill="none" stroke-linecap="round" opacity=".75"/>
-   </g>`;
-  case 'earth':
-   return `<g transform="scale(${k})">
-    <circle r="46" fill="#3D9BF0"/>
-    <path d="M-26 -24Q-8 -34 6 -16Q12 -6 -4 2Q-18 8 -24 22Q-36 10 -34 -8z" fill="#52C46B"/>
-    <path d="M10 -12Q30 -18 36 4Q32 22 14 26Q4 18 14 6z" fill="#52C46B"/>
-    <ellipse cx="-10" cy="-28" rx="14" ry="5" fill="#fff" opacity=".82"/>
-    <ellipse cx="18" cy="14" rx="12" ry="4.5" fill="#fff" opacity=".78"/>
-   </g>`;
-  default:
-   return `<circle r="${r}" fill="#A471F5"/>`;
- }
-}
-
-/* ===== Silly Alien Artwork ===== */
-function alienSvg(type, s = 1){
- switch(type){
-  case 'blob':
-   return `<g transform="scale(${s})">
-    <path d="M-26 22Q-32 -20 0 -24T26 22Q14 28 0 22T-26 22z" fill="#6BE675" stroke="#309E46" stroke-width="3.5"/>
-    <circle cx="-9" cy="-4" r="7" fill="#fff"/><circle cx="9" cy="-4" r="7" fill="#fff"/>
-    <circle cx="-8" cy="-4" r="3.5" fill="#22304F"/><circle cx="10" cy="-4" r="3.5" fill="#22304F"/>
-    <path d="M-8 10Q0 17 8 10" stroke="#22304F" stroke-width="3" fill="none" stroke-linecap="round"/>
-   </g>`;
-  case 'cyclops':
-   return `<g transform="scale(${s})">
-    <ellipse cx="0" cy="4" rx="22" ry="26" fill="#FF79B0" stroke="#C93D7A" stroke-width="3.5"/>
-    <path d="M-12 -18L-18 -34M12 -18L18 -34" stroke="#C93D7A" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="-18" cy="-36" r="5" fill="#FFCF33"/><circle cx="18" cy="-36" r="5" fill="#FFCF33"/>
-    <circle cx="0" cy="-4" r="13" fill="#fff" stroke="#C93D7A" stroke-width="2.5"/>
-    <circle cx="0" cy="-4" r="6" fill="#22304F"/><circle cx="-3" cy="-7" r="2" fill="#fff"/>
-    <path d="M-8 14Q0 20 8 14" stroke="#22304F" stroke-width="3" fill="none" stroke-linecap="round"/>
-   </g>`;
-  case 'antenna':
-   return `<g transform="scale(${s})">
-    <path d="M0 -18V-36" stroke="#2A80B9" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="0" cy="-40" r="7" fill="#FFCF33"/>
-    <rect x="-22" y="-18" width="44" height="38" rx="18" fill="#5ED1FF" stroke="#2A80B9" stroke-width="3.5"/>
-    <circle cx="-10" cy="-2" r="5" fill="#fff"/><circle cx="0" cy="-6" r="5" fill="#fff"/><circle cx="10" cy="-2" r="5" fill="#fff"/>
-    <circle cx="-10" cy="-2" r="2.5" fill="#22304F"/><circle cx="0" cy="-6" r="2.5" fill="#22304F"/><circle cx="10" cy="-2" r="2.5" fill="#22304F"/>
-    <path d="M-9 10h18" stroke="#22304F" stroke-width="3" stroke-linecap="round"/>
-   </g>`;
-  case 'star':
-   return `<g transform="scale(${s})">
-    <path d="M0 -30l8 16 18 3-13 12 3 19-16-9-16 9 3-19-13-12 18-3z" fill="#FFE047" stroke="#D99B16" stroke-width="3.5" stroke-linejoin="round"/>
-    <circle cx="-7" cy="-2" r="3.8" fill="#22304F"/><circle cx="7" cy="-2" r="3.8" fill="#22304F"/>
-    <circle cx="-6" cy="-3.5" r="1.3" fill="#fff"/><circle cx="8" cy="-3.5" r="1.3" fill="#fff"/>
-    <path d="M-6 7Q0 12 6 7" stroke="#22304F" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-   </g>`;
-  case 'octo':
-   return `<g transform="scale(${s})">
-    <path d="M-20 14Q-24 28 -14 26M-7 16Q-8 30 0 28M7 16Q8 30 14 26M20 14Q26 28 24 20" stroke="#A678F7" stroke-width="7" fill="none" stroke-linecap="round"/>
-    <path d="M-22 14Q-24 -24 0 -24T22 14z" fill="#B68DFC" stroke="#7A4EC9" stroke-width="3.5"/>
-    <circle cx="-8" cy="-3" r="5" fill="#22304F"/><circle cx="8" cy="-3" r="5" fill="#22304F"/>
-    <circle cx="-6.5" cy="-5" r="1.8" fill="#fff"/><circle cx="9.5" cy="-5" r="1.8" fill="#fff"/>
-    <ellipse cx="-14" cy="4" rx="4" ry="2.5" fill="#FF8C94" opacity=".7"/>
-    <ellipse cx="14" cy="4" rx="4" ry="2.5" fill="#FF8C94" opacity=".7"/>
-   </g>`;
-  default:
-   return `<circle r="18" fill="#6BE675"/>`;
- }
-}
-
-/* ===== Custom Planet Renderer ===== */
-function renderRingSvg(ring, rx, ry, half){
- if(ring === 'none') return '';
- const stroke = ring === 'rainbow' ? 'url(#seRainbow)'
-  : ring === 'ice' ? '#B9ECFF'
-  : ring === 'stars' ? '#FFE169'
-  : '#F5C96B';
- const sw = Math.max(8, rx * .12);
- const dBack = `M ${-rx} 0 A ${rx} ${ry} 0 0 1 ${rx} 0`;
- const dFront = `M ${-rx} 0 A ${rx} ${ry} 0 0 0 ${rx} 0`;
- const d = half === 'back' ? dBack : dFront;
- let extra = '';
- if(ring === 'stars'){
-  const pts = half === 'back' ? [-0.65, 0, 0.65] : [-0.75, -0.35, 0, 0.35, 0.75];
-  extra = pts.map(u => {
-   const x = u * rx;
-   const y = Math.sqrt(Math.max(0, 1 - u * u)) * ry * (half === 'back' ? -1 : 1);
-   return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">${STAR_SHAPE(Math.max(7, rx * .09), '#FFF4A3')}</g>`;
-  }).join('');
- }
- return `<g transform="rotate(-14)"><path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw.toFixed(1)}" stroke-linecap="round" opacity="${half === 'back' ? .75 : .95}"/>${extra}</g>`;
-}
-
-function renderPatternSvg(pattern, col, r){
- if(pattern === 'spots'){
-  return `<g fill="${col.light}" opacity=".68">
-   <circle cx="${-r * .42}" cy="${-r * .28}" r="${r * .18}"/>
-   <circle cx="${r * .36}" cy="${r * .2}" r="${r * .22}"/>
-   <circle cx="${r * .22}" cy="${-r * .42}" r="${r * .12}"/>
-   <circle cx="${-r * .18}" cy="${r * .46}" r="${r * .14}"/>
-   <circle cx="${-r * .56}" cy="${r * .2}" r="${r * .09}"/>
-  </g>`;
- }
- if(pattern === 'stripes'){
-  return `<g fill="${col.light}" opacity=".55">
-   <rect x="${-r}" y="${-r * .62}" width="${r * 2}" height="${r * .16}"/>
-   <rect x="${-r}" y="${-r * .16}" width="${r * 2}" height="${r * .18}"/>
-   <rect x="${-r}" y="${r * .32}" width="${r * 2}" height="${r * .15}"/>
-  </g>`;
- }
- if(pattern === 'swirls'){
-  return `<g fill="none" stroke="${col.light}" stroke-width="${(r * .09).toFixed(1)}" stroke-linecap="round" opacity=".68">
-   <path d="M ${-r * .75} ${-r * .3} Q ${-r * .2} ${-r * .6} ${r * .2} ${-r * .25} T ${r * .85} ${-r * .35}"/>
-   <path d="M ${-r * .8} ${r * .18} Q ${-r * .2} ${-r * .08} ${r * .3} ${r * .28} T ${r * .85} ${r * .12}"/>
-   <path d="M ${-r * .5} ${r * .58} Q ${0} ${r * .36} ${r * .55} ${r * .6}"/>
-  </g>`;
- }
- if(pattern === 'hearts'){
-  const h = (cx, cy, s) => `<path transform="translate(${(cx * r).toFixed(1)} ${(cy * r).toFixed(1)}) scale(${(s * r / 100).toFixed(3)})" d="M0 16Q-24 -2 -18 -14 -10 -24 0 -10 10 -24 18 -14 24 -2 0 16z" fill="${col.light}" opacity=".75"/>`;
-  return h(-.38, -.28, 120) + h(.34, -.32, 85) + h(.28, .28, 130) + h(-.28, .38, 95) + h(0, .02, 100);
- }
- return '';
-}
-
-function renderCustomPlanet(custom, r, clipId, includeAliens = true, alienScale = 1){
- const col = colorById(custom.color);
- const rx = r * 1.68;
- const ry = r * .42;
- const aliensHtml = includeAliens ? (custom.aliens || []).map((a, i) => {
-  const ax = (a.x / 136) * r;
-  const ay = (a.y / 136) * r;
-  return `<g transform="translate(${ax.toFixed(1)} ${ay.toFixed(1)})">${alienSvg(a.type, alienScale * (r / 136))}</g>`;
- }).join('') : '';
- return `<g>
-  ${renderRingSvg(custom.ring, rx, ry, 'back')}
-  <circle r="${r}" fill="${col.fill}"/>
-  <g clip-path="url(#${clipId})">
-   ${renderPatternSvg(custom.pattern, col, r)}
-   <circle cx="${r * .34}" cy="${r * .34}" r="${r * 1.02}" fill="${col.dark}" opacity=".22"/>
-   <ellipse cx="${-r * .38}" cy="${-r * .42}" rx="${r * .28}" ry="${r * .14}" fill="#fff" opacity=".32" transform="rotate(-32 ${(-r * .38).toFixed(1)} ${(-r * .42).toFixed(1)})"/>
-  </g>
-  ${renderRingSvg(custom.ring, rx, ry, 'front')}
-  ${aliensHtml}
- </g>`;
-}
-
-/* ===== Deterministic Starfield ===== */
-function makeStars(seed, count, xMin, xMax, yMin, yMax){
- const out = [];
- let s = seed >>> 0;
- const next = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
- for(let i = 0; i < count; i++){
-  out.push({
-   x: xMin + next() * (xMax - xMin),
-   y: yMin + next() * (yMax - yMin),
-   r: 1.5 + next() * 3.5,
-   ph: next() * 6.28,
-   sparkle: next() > .78
-  });
- }
- return out;
-}
-
-function starsMarkup(stars, t = 0){
- return stars.map(st => {
-  const op = .45 + .55 * (.5 + .5 * Math.sin(t * 2.2 + st.ph));
-  if(st.sparkle){
-   return `<g transform="translate(${st.x.toFixed(1)} ${st.y.toFixed(1)})" opacity="${op.toFixed(2)}">${STAR_SHAPE(st.r * 2.4, '#FFF8CC')}</g>`;
-  }
-  return `<circle cx="${st.x.toFixed(1)}" cy="${st.y.toFixed(1)}" r="${st.r.toFixed(1)}" fill="#fff" opacity="${op.toFixed(2)}"/>`;
- }).join('');
-}
-
-/* ===== Surprise Treasures for Mars ===== */
-const MARS_SURPRISES = [
- { id: 'crystal', svg: '<path d="M0 -34L18 -6L8 16H-8L-18 -6z" fill="#7BF2FF" stroke="#2FA8C4" stroke-width="3"/><path d="M0 -34L6 -4L0 16L-6 -4z" fill="#D5FBFF" opacity=".7"/>' },
- { id: 'worm', svg: '<path d="M-24 12Q-20 -18 -4 -14T12 -24" stroke="#6BE675" stroke-width="14" fill="none" stroke-linecap="round"/><circle cx="14" cy="-26" r="9" fill="#6BE675"/><circle cx="11" cy="-28" r="2.5" fill="#22304F"/><circle cx="18" cy="-28" r="2.5" fill="#22304F"/>' },
- { id: 'duck', svg: '<path d="M-24 2Q-12 -4 -2 -2Q22 -8 24 6Q20 18 0 18Q-20 18 -24 2z" fill="#FFD93D"/><circle cx="10" cy="-14" r="14" fill="#FFD93D"/><path d="M22 -17L34 -13L22 -8z" fill="#FF8A2B"/><circle cx="14" cy="-18" r="3" fill="#22304F"/>' },
- { id: 'fossil', svg: '<circle r="20" fill="#E6D9C3" stroke="#B5A184" stroke-width="3"/>' + STAR_SHAPE(13, '#A67F58') },
- { id: 'robot', svg: '<line x1="0" y1="-28" x2="0" y2="-38" stroke="#8FA5C4" stroke-width="4"/><circle cx="0" cy="-40" r="5" fill="#FF5E7E"/><rect x="-20" y="-26" width="40" height="34" rx="8" fill="#B6C7DC" stroke="#5C7699" stroke-width="3"/><circle cx="-8" cy="-12" r="5" fill="#FFCF33"/><circle cx="8" cy="-12" r="5" fill="#FFCF33"/><rect x="-10" y="-2" width="20" height="5" rx="2" fill="#22304F"/>' },
- { id: 'flower', svg: '<path d="M0 16V-12" stroke="#57D1A4" stroke-width="6" stroke-linecap="round"/><circle cx="-12" cy="-14" r="9" fill="#FF79B0"/><circle cx="12" cy="-14" r="9" fill="#FF79B0"/><circle cx="0" cy="-26" r="9" fill="#FF79B0"/><circle cx="0" cy="-2" r="9" fill="#FF79B0"/><circle cy="-14" r="7" fill="#FFE047"/>' },
- { id: 'boot', svg: '<path d="M-10 -24H10V-2Q28 0 28 16H-14V-24z" fill="#69B4FF" stroke="#296BB5" stroke-width="3" stroke-linejoin="round"/><rect x="-16" y="12" width="46" height="8" rx="4" fill="#FFCF33"/>' }
-];
-
-/* ===== Dashboard Card Icon ===== */
-const CARD_ICON_SVG =
- `<circle cx="-54" cy="-58" r="3" fill="#fff"/>` +
- `<circle cx="58" cy="-52" r="2.5" fill="#FFF4A3"/>` +
- `<circle cx="-68" cy="48" r="2.5" fill="#fff"/>` +
- `<g transform="translate(46 -40) scale(.5)">${planetMiniSvg('saturn', 46)}</g>` +
- `<g transform="translate(-48 42) scale(.48)">${planetMiniSvg('mars', 46)}</g>` +
- `<g transform="translate(-2 4) rotate(28) scale(.92)">${rocketSvg('bunny', 1, true)}</g>`;
 
 /* ===== Active Game Instance ===== */
 let ctx = null;
@@ -513,8 +175,20 @@ let mode = 'map';
 let sceneToken = 0;
 let stickerAnim = null;
 let sceneBadge = null;
+let missionProgress = {};
+let missionDoneInScene = false;
+let missionPillNode = null;
+let sceneBanner = null;
+let sunWaveTimers = [];
+
+function clearSunWave(){
+ while(sunWaveTimers.length){
+  clearTimeout(sunWaveTimers.pop());
+ }
+}
 
 function stopLoop(){
+ clearSunWave();
  if(rafId){
   cancelAnimationFrame(rafId);
   rafId = 0;
@@ -548,7 +222,105 @@ function setSpaceBackdrop(){
  });
 }
 
-/* Shared mini blast-off rocket button (bottom-left of every planet scene) */
+function foundStickerCount(){
+ if(!state || !state.stickers) return 0;
+ return PLANET_IDS.filter(id => !!state.stickers[id]).length;
+}
+
+/* ===== Mission Engine ===== */
+function getCurrentMission(){
+ if(!state) return MISSIONS[0];
+ return MISSIONS.find(m => m.id === state.missionId) || MISSIONS[0];
+}
+
+function advanceMission(speakNext = false){
+ if(!state) return MISSIONS[0];
+ const cur = getCurrentMission();
+ const curIdx = MISSIONS.findIndex(m => m.id === cur.id);
+ const nextIdx = (curIdx + 1) % MISSIONS.length;
+ const next = MISSIONS[nextIdx];
+ state.missionId = next.id;
+ missionProgress[next.id] = 0;
+ saveState(state);
+ if(speakNext) speakLine(next.prompt);
+ return next;
+}
+
+function showMissionToast(titleText){
+ if(!ctx) return;
+ const v = ctx.view;
+ const cy = (-v.cy + (v.H - v.cy)) / 2 - 60;
+ const w = Math.min(v.W - 80, 400);
+ const toast = ctx.G(
+  ctx.layers.fx,
+  `<g class="pop">
+   <rect x="${-w / 2}" y="-46" width="${w}" height="92" rx="46" fill="#1A265C" stroke="#FFCF33" stroke-width="6"/>
+   <g transform="translate(${-w / 2 + 48} 0)">${STAR_SHAPE(24, '#FFCF33')}</g>
+   <text x="16" y="10" text-anchor="middle" font-size="25" font-weight="900" fill="#FFF8DC" style="font-family:inherit">${escapeXml(titleText)}</text>
+  </g>`,
+  0,
+  cy
+ );
+ toast.setAttribute('pointer-events', 'none');
+ ctx.later(() => {
+  ctx.fly(toast, 0, -v.cy - 80, .5, 420, () => toast.remove());
+ }, 1800);
+}
+
+function renderMissionMiniPill(layer, v, planetId, current, target){
+ if(missionPillNode && missionPillNode.remove){
+  missionPillNode.remove();
+  missionPillNode = null;
+ }
+ const m = getCurrentMission();
+ if(!m || m.planetId !== planetId || missionDoneInScene) return null;
+ const shown = Math.min(current, target);
+ const y = -v.cy + (v.W >= 860 ? 102 : 114);
+ const pill = ctx.G(
+  layer,
+  `<g data-act="missionPill" style="cursor:pointer">
+   <rect x="-78" y="-19" width="156" height="38" rx="19" fill="#162359" fill-opacity=".86" stroke="#6BE675" stroke-width="3"/>
+   <g transform="translate(-48 0)">${STAR_SHAPE(11, shown >= target ? '#FFCF33' : '#6BE675')}</g>
+   <text x="12" y="7" text-anchor="middle" font-size="20" font-weight="900" fill="#FFF8DC" style="font-family:inherit">${shown} / ${target}</text>
+  </g>`,
+  0,
+  y
+ );
+ missionPillNode = pill;
+ return pill;
+}
+
+function trackMission(planetId, amount, isAbsolute = false){
+ if(!ctx || !state) return;
+ const m = getCurrentMission();
+ if(!m || m.planetId !== planetId || missionDoneInScene) return;
+ const curVal = missionProgress[m.id] || 0;
+ const nextVal = isAbsolute ? Math.max(curVal, amount) : (curVal + amount);
+ missionProgress[m.id] = nextVal;
+ if(missionPillNode && missionPillNode.isConnected){
+  const parent = missionPillNode.parentNode;
+  if(parent) renderMissionMiniPill(parent, ctx.view, planetId, nextVal, m.target);
+ }
+ if(nextVal >= m.target){
+  missionDoneInScene = true;
+  state.missionsDone = (state.missionsDone || 0) + 1;
+  const spokenName = Playroom.progress ? Playroom.progress.getSpokenName() : '';
+  const cheer = spokenName
+   ? `Mission complete! Awesome job, ${spokenName}!`
+   : 'Mission complete! Awesome space explorer!';
+  advanceMission(false);
+  sound.missionDone();
+  ctx.burst(0, 0, ['#FFCF33', '#6BE675', '#FF79B0', '#6EC4FF', '#fff'], 22);
+  showMissionToast(showWordLabels() ? 'MISSION COMPLETE!' : 'YAY!');
+  ctx.later(() => speakLine(cheer), 180);
+  if(missionPillNode && missionPillNode.remove){
+   missionPillNode.remove();
+   missionPillNode = null;
+  }
+ }
+}
+
+/* ===== Shared Scene Chrome ===== */
 function renderBackRocket(layer, v){
  const x = -v.W / 2 + 76;
  const y = v.H - v.cy - 76;
@@ -564,7 +336,6 @@ function renderBackRocket(layer, v){
  );
 }
 
-/* Shared earned sticker pill in bottom-right of planet scenes */
 function stickerBadgeInnerHtml(planetId){
  const earned = !!state.stickers[planetId];
  return `<g data-act="stickerInfo" style="cursor:pointer">
@@ -582,6 +353,21 @@ function renderSceneStickerBadge(layer, v, planetId){
  return g;
 }
 
+function renderSceneBanner(layer, planetId, customTitle){
+ sceneBanner = null;
+ const w = WORLDS[planetId];
+ const title = customTitle || (w ? w.name : String(planetId).toUpperCase());
+ const badge = (!customTitle && w && w.order) ? '#' + w.order : '';
+ if(ctx.wordBanner){
+  sceneBanner = ctx.wordBanner(layer, title, {
+   badge,
+   act: 'wordBanner',
+   stroke: (w && w.accent) || '#FFCF33'
+  });
+ }
+ return sceneBanner;
+}
+
 function awardSticker(planetId, onAfter){
  if(!ctx || !state) return;
  if(state.stickers[planetId]) return;
@@ -591,7 +377,7 @@ function awardSticker(planetId, onAfter){
  sound.yay();
  ctx.say('sticker');
  const v = ctx.view;
- const cy = ( -v.cy + (v.H - v.cy) ) / 2;
+ const cy = (-v.cy + (v.H - v.cy)) / 2;
  ctx.burst(0, cy, ['#FFCF33', '#FF79B0', '#6BE675', '#6EC4FF', '#fff'], 18);
  const pop = ctx.G(
   ctx.layers.fx,
@@ -634,7 +420,7 @@ function getAct(target){
  return null;
 }
 
-/* ===== SCENE: Solar System Map ===== */
+/* ===== SCENE: Ordered 8-Planet Solar System Map ===== */
 function goMap(){
  sceneToken++;
  stopLoop();
@@ -645,13 +431,18 @@ function goMap(){
  ctx.drawPips(null, 0);
  mode = 'map';
  sceneBadge = null;
+ sceneBanner = null;
+ missionPillNode = null;
+ missionDoneInScene = false;
+ if(Playroom.audio && Playroom.audio.stopKidRecord) Playroom.audio.stopKidRecord(true);
  ctx.setNav('dashboard', ctx.goDashboard);
  setSpaceBackdrop();
 
- const stars = makeStars(42, 42, -700, 700, -520, 520);
- let starLayer, sunNode, planetsLayer, rocketNode, hudLayer;
+ const stars = makeStars(42, 46, -720, 720, -560, 560);
+ let starLayer, sunNode, planetsLayer, rocketNode, hudLayer, missionLayer;
  let planetNodes = {};
  let planetPos = {};
+ let sunPos = { x: 0, y: 0 };
  let rx = 0, ry = 0, rrot = 0, rScale = 1;
  let flying = false;
  let draggingRocket = false;
@@ -661,45 +452,51 @@ function goMap(){
  let exhaustT = 0;
 
  const STOPS = [
-  { id: 'earth', r: 54 },
-  { id: 'moon', r: 44 },
-  { id: 'mars', r: 52 },
-  { id: 'jupiter', r: 68 },
-  { id: 'saturn', r: 58 },
-  { id: 'neptune', r: 52 },
-  { id: 'builder', r: 56 }
+  'mercury', 'venus', 'earth', 'moon', 'mars',
+  'jupiter', 'saturn', 'uranus', 'neptune', 'builder'
  ];
 
  function computePositions(v){
   const top = -v.cy;
   const bottom = v.H - v.cy;
-  const safeTop = top + 108;
-  const safeBottom = bottom - 156;
+  const safeTop = top + (v.W >= 860 ? 116 : 168);
+  const safeBottom = bottom - (v.W >= 860 ? 124 : 138);
   const midY = (safeTop + safeBottom) / 2;
-  const halfH = Math.max(120, (safeBottom - safeTop) / 2);
-  const wide = v.W >= 820;
+  const spanH = Math.max(260, safeBottom - safeTop);
+  const wide = v.W >= 860;
 
   if(wide){
-   const hw = Math.min(v.W * .42, 470);
+   const hw = Math.min(v.W * .43, 490);
+   sunPos = { x: -v.W / 2 + 24, y: midY + 4 };
    planetPos = {
-    earth:   { x: -hw * .74, y: midY - halfH * .38, r: 52 },
-    moon:    { x: -hw * .50, y: midY - halfH * .76, r: 34 },
-    mars:    { x: -hw * .22, y: midY + halfH * .28, r: 48 },
-    jupiter: { x:  hw * .12, y: midY - halfH * .36, r: 66 },
-    saturn:  { x:  hw * .56, y: midY + halfH * .18, r: 56 },
-    neptune: { x:  hw * .82, y: midY - halfH * .50, r: 48 },
-    builder: { x:  hw * .10, y: midY + halfH * .66, r: 50 }
+    mercury: { x: -hw * .78, y: midY - spanH * .24, r: 28 },
+    venus:   { x: -hw * .60, y: midY + spanH * .14, r: 35 },
+    earth:   { x: -hw * .38, y: midY - spanH * .26, r: 39 },
+    moon:    { x: -hw * .26, y: midY - spanH * .41, r: 22 },
+    mars:    { x: -hw * .15, y: midY + spanH * .18, r: 34 },
+    jupiter: { x:  hw * .14, y: midY - spanH * .20, r: 54 },
+    saturn:  { x:  hw * .44, y: midY + spanH * .16, r: 44 },
+    uranus:  { x:  hw * .69, y: midY - spanH * .22, r: 38 },
+    neptune: { x:  hw * .88, y: midY + spanH * .12, r: 36 },
+    builder: { x:  hw * .05, y: midY + spanH * .40, r: 38 }
    };
   }else{
-   const hw = Math.min(v.W * .38, 250);
+   /* Portrait: spacious 2-row/S-curve zig-zag so every planet has generous touch space */
+   const hw = Math.min(v.W * .35, 255);
+   const y0 = safeTop + spanH * .06;
+   const dy = (safeBottom - y0) / 5.1;
+   sunPos = { x: -hw * .82, y: y0 - 20 };
    planetPos = {
-    moon:    { x: -hw * .62, y: midY - halfH * .72, r: 34 },
-    earth:   { x:  hw * .50, y: midY - halfH * .66, r: 46 },
-    mars:    { x: -hw * .58, y: midY - halfH * .18, r: 44 },
-    jupiter: { x:  hw * .46, y: midY - halfH * .10, r: 58 },
-    saturn:  { x: -hw * .54, y: midY + halfH * .38, r: 48 },
-    neptune: { x:  hw * .52, y: midY + halfH * .40, r: 44 },
-    builder: { x:  0,        y: midY + halfH * .78, r: 46 }
+    mercury: { x: -hw * .22, y: y0 + dy * .26, r: 29 },
+    venus:   { x:  hw * .54, y: y0 + dy * .42, r: 36 },
+    earth:   { x: -hw * .50, y: y0 + dy * 1.48, r: 42 },
+    moon:    { x: -hw * .06, y: y0 + dy * 1.12, r: 24 },
+    mars:    { x:  hw * .48, y: y0 + dy * 1.72, r: 36 },
+    jupiter: { x: -hw * .42, y: y0 + dy * 2.86, r: 56 },
+    saturn:  { x:  hw * .52, y: y0 + dy * 3.06, r: 45 },
+    uranus:  { x: -hw * .48, y: y0 + dy * 4.22, r: 40 },
+    neptune: { x:  hw * .50, y: y0 + dy * 4.26, r: 38 },
+    builder: { x:  0,        y: y0 + dy * 5.05, r: 40 }
    };
   }
  }
@@ -716,14 +513,51 @@ function goMap(){
   ctx.fly(g, x + ctx.rnd(-28, 28), y + ctx.rnd(-28, 28), .1, 380, () => g.remove());
  }
 
+ function renderMissionBubble(v){
+  missionLayer.innerHTML = '';
+  const m = getCurrentMission();
+  const wide = v.W >= 860;
+  const showWords = showWordLabels();
+  const barW = wide ? Math.min(470, v.W - 260) : Math.min(440, v.W - 240);
+  const barH = wide ? 64 : 68;
+  const by = -v.cy + (wide ? 48 : 88);
+  const iconHtml = m.planetId === 'custom'
+   ? renderCustomPlanet(state.custom, 18, 'seIconBuildClip', false, .5)
+   : planetMiniSvg(m.planetId, 20);
+  const fs = showWords ? (wide ? 21 : 19) : 20;
+  const textHtml = showWords
+   ? `<text x="-10" y="7" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#1C2858" style="font-family:inherit">${escapeXml(m.shortText)}</text>`
+   : `<g transform="translate(8 0)">${STAR_SHAPE(15, '#FFCF33')}</g>`;
+
+  ctx.G(
+   missionLayer,
+   `<g>
+    <rect x="${(-barW / 2).toFixed(1)}" y="${(-barH / 2 + 4).toFixed(1)}" width="${barW.toFixed(1)}" height="${barH}" rx="${barH / 2}" fill="#0D1438" opacity=".42"/>
+    <g data-act="missionSpeak" style="cursor:pointer">
+     <rect x="${(-barW / 2).toFixed(1)}" y="${(-barH / 2).toFixed(1)}" width="${barW.toFixed(1)}" height="${barH}" rx="${barH / 2}" fill="#FFF9E6" stroke="#FFCF33" stroke-width="4.5"/>
+     <circle cx="${(-barW / 2 + 34).toFixed(1)}" cy="0" r="24" fill="#23316B"/>
+     <g transform="translate(${(-barW / 2 + 34).toFixed(1)} 0)">${iconHtml}</g>
+     ${textHtml}
+    </g>
+    <g data-act="missionSkip" transform="translate(${(barW / 2 - 32).toFixed(1)} 0)" style="cursor:pointer">
+     <circle r="24" fill="#4B6BD6" stroke="#fff" stroke-width="3"/>
+     <path d="M-8 -5A9 9 0 1 1 -5 8" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+     <path d="M-12 -10L-7 -3L-1 -8" fill="#fff"/>
+    </g>
+   </g>`,
+   0,
+   by
+  );
+ }
+
  function renderHud(v){
   hudLayer.innerHTML = '';
   const bottom = v.H - v.cy;
   const hy = bottom - 68;
-  const wide = v.W >= 820;
+  const wide = v.W >= 860;
 
-  // Pilot toggle pills (Bunny / Frog)
-  const pilotX = wide ? -v.W / 2 + 94 : -v.W / 2 + 78;
+  // Pilot toggle pills (Bunny / Frog) on bottom-left
+  const pilotX = wide ? -v.W / 2 + 86 : -v.W / 2 + 76;
   const gap = 82;
   ['bunny', 'frog'].forEach((pId, i) => {
    const px = pilotX + i * gap;
@@ -731,42 +565,59 @@ function goMap(){
    ctx.G(
     hudLayer,
     `<g data-act="pilot" data-pilot="${pId}" style="cursor:pointer">
-     <circle r="38" fill="${active ? '#FFCF33' : '#24336E'}" stroke="${active ? '#fff' : '#6A83C2'}" stroke-width="4.5"/>
-     <g transform="translate(0 6) scale(.34)">${pilotHeadSvg(pId, 1)}</g>
+     <circle r="37" fill="${active ? '#FFCF33' : '#24336E'}" stroke="${active ? '#fff' : '#6A83C2'}" stroke-width="4.5"/>
+     <g transform="translate(0 6) scale(.33)">${pilotHeadSvg(pId, 1)}</g>
     </g>`,
     px,
     hy
    );
   });
 
-  // Sticker collection bar (6 planet slots)
-  const slotGap = wide ? 64 : 52;
-  const barW = slotGap * PLANET_IDS.length + 28;
-  const barX = wide ? Math.max(40, v.W / 2 - barW / 2 - 36) : Math.min(v.W / 2 - barW / 2 - 14, 92);
-  const bx = Math.max(-v.W / 2 + 230 + barW / 2, barX);
-  const trayX = wide ? bx : Math.max(66, v.W / 2 - barW / 2 - 18);
-  const finalX = (v.W < 620) ? 0 : trayX;
-  const finalY = (v.W < 620) ? bottom - 134 : hy;
-
-  const pillG = ctx.G(
+  // Space Passport button on bottom-right
+  const foundN = foundStickerCount();
+  const px = v.W / 2 - (wide ? 128 : 112);
+  const labelHtml = showWordLabels()
+   ? `<text x="20" y="7" text-anchor="middle" font-size="${wide ? 21 : 19}" font-weight="900" fill="#FFF8DC" style="font-family:inherit">PASSPORT</text>`
+   : '';
+  const bw = showWordLabels() ? (wide ? 202 : 178) : 96;
+  ctx.G(
    hudLayer,
-   `<rect x="${-barW / 2}" y="-38" width="${barW}" height="76" rx="38" fill="#131A40" fill-opacity=".82" stroke="#5A72B5" stroke-width="3.5"/>`,
-   finalX,
-   finalY
+   `<g data-act="passport" style="cursor:pointer">
+    <rect x="${(-bw / 2).toFixed(1)}" y="-34" width="${bw}" height="68" rx="34" fill="#0B1233" opacity=".45" transform="translate(0 4)"/>
+    <rect x="${(-bw / 2).toFixed(1)}" y="-34" width="${bw}" height="68" rx="34" fill="#2A3C82" stroke="#FFCF33" stroke-width="4.5"/>
+    <g transform="translate(${showWordLabels() ? (-bw / 2 + 38) : 0} 2) scale(.86)">${passportIconSvg(foundN, PLANET_IDS.length)}</g>
+    ${labelHtml}
+   </g>`,
+   showWordLabels() ? px : (v.W / 2 - 74),
+   hy
   );
-  PLANET_IDS.forEach((id, i) => {
-   const sx = (i - (PLANET_IDS.length - 1) / 2) * slotGap;
-   const has = !!state.stickers[id];
-   ctx.G(
-    pillG,
-    `<g data-act="traySticker" data-id="${id}" style="cursor:pointer">
-     <circle r="${wide ? 25 : 21}" fill="${has ? '#283878' : '#18224D'}" stroke="${has ? '#FFCF33' : '#5368A6'}" stroke-width="3" stroke-dasharray="${has ? '' : '5 5'}"/>
-     <g opacity="${has ? 1 : .25}">${planetMiniSvg(id, wide ? 18 : 15)}</g>
-     ${has ? `<g transform="translate(15 -15)">${STAR_SHAPE(9, '#FFCF33')}</g>` : ''}
-    </g>`,
-    sx,
-    0
-   );
+ }
+
+ function playSunOrderWave(){
+  clearSunWave();
+  sound.chimeDay();
+  ctx.burst(sunPos.x + 22, sunPos.y, ['#FFE66D', '#FF9A3C', '#fff'], 14);
+  speakLine('Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune!');
+  SOLAR_ORDER.forEach((pid, idx) => {
+   const tm = setTimeout(() => {
+    if(!ctx || mode !== 'map') return;
+    sound.slide(idx);
+    const gl = planetNodes[pid] && planetNodes[pid].querySelector('.se-glow');
+    const pop = planetNodes[pid] && planetNodes[pid].querySelector('.se-wave');
+    if(gl) gl.setAttribute('opacity', '.95');
+    if(pop){
+     pop.classList.remove('pop');
+     void pop.getBBox;
+     pop.classList.add('pop');
+    }
+    const pos = planetPos[pid];
+    if(pos) ctx.burst(pos.x, pos.y, ['#FFCF33', '#fff'], 5);
+    const offTm = setTimeout(() => {
+     if(gl && nearestId !== pid) gl.setAttribute('opacity', '0');
+    }, 520);
+    sunWaveTimers.push(offTm);
+   }, idx * 430);
+   sunWaveTimers.push(tm);
   });
  }
 
@@ -777,73 +628,90 @@ function goMap(){
 
   starLayer = ctx.G(ctx.layers.stage, starsMarkup(stars, 0));
 
-  // Peeking Sun on left edge
-  const sunX = -v.W / 2 + 24;
-  const sunY = -v.cy + v.H * .44;
+  // Orbit line connecting Sun -> 1..8 planets in real order
+  const orbitG = ctx.G(ctx.layers.stage, '');
+  orbitG.setAttribute('pointer-events', 'none');
+  const pathPts = [sunPos].concat(SOLAR_ORDER.map(id => planetPos[id]));
+  const pathD = pathPts.map((pt, i) => `${i ? 'L' : 'M'}${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' ');
+  const ePos = planetPos.earth;
+  const mPos = planetPos.moon;
+  orbitG.innerHTML =
+   `<path d="${pathD}" fill="none" stroke="#809BE0" stroke-width="3.5" stroke-dasharray="10 14" opacity=".42" stroke-linecap="round"/>` +
+   `<line x1="${ePos.x.toFixed(1)}" y1="${ePos.y.toFixed(1)}" x2="${mPos.x.toFixed(1)}" y2="${mPos.y.toFixed(1)}" stroke="#DCE2EE" stroke-width="2.5" stroke-dasharray="6 8" opacity=".4"/>`;
+
+  // Peeking smiling Sun (tap for 1..8 planet order wave!)
   sunNode = ctx.G(
    ctx.layers.stage,
    `<g data-act="sun" style="cursor:pointer">
-    <circle r="118" fill="url(#seSunGlow)"/>
-    <circle r="68" fill="#FFD147"/>
-    <circle cx="16" cy="-10" r="5" fill="#7A4918"/>
-    <circle cx="38" cy="-10" r="5" fill="#7A4918"/>
-    <path d="M18 6Q27 16 36 6" stroke="#7A4918" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <circle r="108" fill="url(#seSunGlow)"/>
+    <circle r="60" fill="#FFD147"/>
+    <circle cx="12" cy="-10" r="4.5" fill="#7A4918"/>
+    <circle cx="32" cy="-10" r="4.5" fill="#7A4918"/>
+    <path d="M14 6Q22 15 30 6" stroke="#7A4918" stroke-width="3.8" fill="none" stroke-linecap="round"/>
    </g>`,
-   sunX,
-   sunY
+   sunPos.x,
+   sunPos.y
   );
 
-  // Subtle dashed orbit arcs
-  const orbitG = ctx.G(ctx.layers.stage, '');
-  orbitG.setAttribute('pointer-events', 'none');
-  const order = ['moon', 'earth', 'mars', 'jupiter', 'saturn', 'neptune'];
-  const pathD = order.map((id, i) => `${i ? 'L' : 'M'}${planetPos[id].x.toFixed(1)} ${planetPos[id].y.toFixed(1)}`).join(' ');
-  orbitG.innerHTML = `<path d="${pathD}" fill="none" stroke="#6E89CC" stroke-width="3" stroke-dasharray="10 14" opacity=".32" stroke-linecap="round"/>`;
-
-  // Planets
+  // Planets + Order badges + optional uppercase sight-word pills
+  const showWords = showWordLabels();
   planetsLayer = ctx.G(ctx.layers.stage, '');
   planetNodes = {};
-  for(const stop of STOPS){
-   const pos = planetPos[stop.id];
-   const isBuilder = stop.id === 'builder';
-   const hasSticker = !isBuilder && !!state.stickers[stop.id];
+  for(const stopId of STOPS){
+   const pos = planetPos[stopId];
+   const isBuilder = stopId === 'builder';
+   const world = WORLDS[isBuilder ? 'custom' : stopId];
+   const hasSticker = !isBuilder && !!state.stickers[stopId];
    const innerArt = isBuilder
-    ? renderCustomPlanet(state.custom, pos.r * .86, 'seIconBuildClip', true, .72)
-    : planetMiniSvg(stop.id, pos.r);
+    ? renderCustomPlanet(state.custom, pos.r * .86, 'seIconBuildClip', true, .68)
+    : planetMiniSvg(stopId, pos.r);
    const badge = isBuilder
-    ? `<g transform="translate(${pos.r * .72} ${pos.r * .62})"><circle r="18" fill="#FFCF33" stroke="#fff" stroke-width="3"/><path d="M-7 5L5 -7L8 -4L-4 8z" fill="#34508F"/></g>`
+    ? `<g transform="translate(${pos.r * .72} ${pos.r * .62})"><circle r="16" fill="#FFCF33" stroke="#fff" stroke-width="3"/><path d="M-6 4L4 -6L7 -3L-3 7z" fill="#34508F"/></g>`
     : hasSticker
-     ? `<g transform="translate(${pos.r * .68} ${-pos.r * .68})">${STAR_SHAPE(18, '#FFCF33')}</g>`
+     ? `<g transform="translate(${pos.r * .66} ${-pos.r * .66})">${STAR_SHAPE(15, '#FFCF33')}</g>`
      : '';
+   const orderBadge = (world && world.order)
+    ? `<g transform="translate(${-pos.r * .72} ${-pos.r * .68})">
+        <circle r="13" fill="#FFCF33" stroke="#162359" stroke-width="2.5"/>
+        <text y="5" text-anchor="middle" font-size="14" font-weight="900" fill="#162359" style="font-family:inherit">${world.order}</text>
+       </g>`
+    : '';
+   const namePill = showWords && world
+    ? `<g transform="translate(0 ${(pos.r + 22).toFixed(1)})">
+        <rect x="${(-Math.max(44, world.name.length * 4.8 + 14)).toFixed(1)}" y="-11" width="${Math.max(88, world.name.length * 9.6 + 28).toFixed(1)}" height="22" rx="11" fill="#121A42" fill-opacity=".86" stroke="${hasSticker ? '#FFCF33' : '#536CB0'}" stroke-width="2"/>
+        <text y="4.5" text-anchor="middle" font-size="12.5" font-weight="800" fill="#FFF8DC" style="font-family:inherit;letter-spacing:.6px">${escapeXml(world.name)}</text>
+       </g>`
+    : '';
    const g = ctx.G(
     planetsLayer,
-    `<g data-act="planet" data-id="${stop.id}" style="cursor:pointer">
-     <circle class="se-glow" r="${pos.r + 22}" fill="url(#seGlowWhite)" opacity="0"/>
-     <circle r="${pos.r + 26}" fill="transparent"/>
-     <g class="se-bob">${innerArt}</g>
+    `<g data-act="planet" data-id="${stopId}" style="cursor:pointer">
+     <circle class="se-glow" r="${pos.r + 20}" fill="url(#seGlowWhite)" opacity="0"/>
+     <circle r="${pos.r + 24}" fill="transparent"/>
+     <g class="se-wave"><g class="se-bob">${innerArt}</g></g>
      ${badge}
+     ${orderBadge}
+     ${namePill}
     </g>`,
     pos.x,
     pos.y
    );
-   planetNodes[stop.id] = g;
+   planetNodes[stopId] = g;
   }
 
-  // Starting position of rocket near Earth / center-left
+  // Starting position of rocket near Earth
   if(rx === 0 && ry === 0){
    rx = planetPos.earth.x;
-   ry = planetPos.earth.y + planetPos.earth.r + 56;
+   ry = planetPos.earth.y + planetPos.earth.r + 54;
   }else{
-   rx = ctx.clamp(rx, -v.W / 2 + 50, v.W / 2 - 50);
-   ry = ctx.clamp(ry, -v.cy + 70, v.H - v.cy - 90);
+   rx = ctx.clamp(rx, -v.W / 2 + 46, v.W / 2 - 46);
+   ry = ctx.clamp(ry, -v.cy + 70, v.H - v.cy - 96);
   }
-  rScale = .68;
+  rScale = .58;
 
-  // Rocket
   rocketNode = ctx.G(
    ctx.layers.stage,
    `<g data-act="rocket" style="cursor:grab">
-    <circle r="66" fill="transparent"/>
+    <circle r="60" fill="transparent"/>
     ${rocketSvg(state.pilot, 1, true)}
    </g>`,
    rx,
@@ -852,25 +720,27 @@ function goMap(){
    rrot
   );
 
+  missionLayer = ctx.G(ctx.layers.stage, '');
   hudLayer = ctx.G(ctx.layers.stage, '');
+  renderMissionBubble(v);
   renderHud(v);
  }
 
  function highlightNearest(x, y){
-  let best = null, bestD = 128;
-  for(const stop of STOPS){
-   const pos = planetPos[stop.id];
+  let best = null, bestD = 120;
+  for(const stopId of STOPS){
+   const pos = planetPos[stopId];
    const d = Math.hypot(x - pos.x, y - pos.y);
-   if(d < pos.r + 56 && d < bestD){
+   if(d < pos.r + 54 && d < bestD){
     bestD = d;
-    best = stop.id;
+    best = stopId;
    }
   }
   if(best !== nearestId){
    nearestId = best;
-   for(const stop of STOPS){
-    const gl = planetNodes[stop.id] && planetNodes[stop.id].querySelector('.se-glow');
-    if(gl) gl.setAttribute('opacity', stop.id === nearestId ? '.85' : '0');
+   for(const stopId of STOPS){
+    const gl = planetNodes[stopId] && planetNodes[stopId].querySelector('.se-glow');
+    if(gl) gl.setAttribute('opacity', stopId === nearestId ? '.85' : '0');
    }
   }
   return best;
@@ -878,14 +748,15 @@ function goMap(){
 
  function launchTo(planetId){
   if(flying || !planetPos[planetId]) return;
+  clearSunWave();
   flying = true;
   sound.whoosh();
   const dest = planetPos[planetId];
   const sx = rx, sy = ry;
   const cx = (sx + dest.x) / 2;
-  const cy = Math.min(sy, dest.y) - 90;
+  const cy = Math.min(sy, dest.y) - 82;
   let lastPuff = 0;
-  ctx.tween(680, (e, u) => {
+  ctx.tween(640, (e, u) => {
    const m = 1 - u;
    const nx = m * m * sx + 2 * m * u * cx + u * u * dest.x;
    const ny = m * m * sy + 2 * m * u * cy + u * u * dest.y;
@@ -896,7 +767,7 @@ function goMap(){
    }
    rx = nx;
    ry = ny;
-   rScale = .68 - u * .24;
+   rScale = .58 - u * .2;
    ctx.put(rocketNode, rx, ry, rScale, rrot);
    if(u - lastPuff > .08){
     lastPuff = u;
@@ -914,15 +785,14 @@ function goMap(){
    starLayer.innerHTML = starsMarkup(stars, t);
   }
   if(!draggingRocket && !flying){
-   ctx.put(rocketNode, rx, ry + Math.sin(t * 3.1) * 7, rScale, rrot + Math.sin(t * 1.9) * 3);
+   ctx.put(rocketNode, rx, ry + Math.sin(t * 3.1) * 6, rScale, rrot + Math.sin(t * 1.9) * 3);
   }
-  for(const stop of STOPS){
-   const bob = planetNodes[stop.id] && planetNodes[stop.id].querySelector('.se-bob');
+  STOPS.forEach((stopId, idx) => {
+   const bob = planetNodes[stopId] && planetNodes[stopId].querySelector('.se-bob');
    if(bob && !ctx.calm){
-    const phase = STOPS.indexOf(stop) * 1.1;
-    bob.setAttribute('transform', `translate(0 ${(Math.sin(t * 1.5 + phase) * 5).toFixed(1)})`);
+    bob.setAttribute('transform', `translate(0 ${(Math.sin(t * 1.45 + idx * .9) * 4).toFixed(1)})`);
    }
-  }
+  });
  });
 
  ctx.setScreen({
@@ -931,6 +801,26 @@ function goMap(){
    if(flying) return;
    const actEl = getAct(target);
    const act = actEl ? actEl.getAttribute('data-act') : null;
+   if(act === 'passport'){
+    clearSunWave();
+    sound.pop();
+    enterPassport('map');
+    return;
+   }
+   if(act === 'missionSpeak'){
+    const m = getCurrentMission();
+    sound.pop();
+    speakLine(m.prompt);
+    ctx.burst(p.x, p.y, ['#FFCF33', '#fff'], 6);
+    return;
+   }
+   if(act === 'missionSkip'){
+    sound.pop();
+    advanceMission(true);
+    renderMissionBubble(ctx.view);
+    ctx.burst(p.x, p.y, ['#6EC4FF', '#FFCF33', '#fff'], 7);
+    return;
+   }
    if(act === 'pilot'){
     const np = actEl.getAttribute('data-pilot');
     if(np === 'bunny' || np === 'frog'){
@@ -939,34 +829,21 @@ function goMap(){
      sound.pop();
      ctx.say(np);
      const rInner = rocketNode.querySelector('[data-act="rocket"]');
-     if(rInner) rInner.innerHTML = `<circle r="66" fill="transparent"/>${rocketSvg(state.pilot, 1, true)}`;
+     if(rInner) rInner.innerHTML = `<circle r="60" fill="transparent"/>${rocketSvg(state.pilot, 1, true)}`;
      renderHud(ctx.view);
-     ctx.burst(actEl.parentNode ? p.x : p.x, p.y, ['#FFCF33', '#fff'], 7);
-    }
-    return;
-   }
-   if(act === 'traySticker'){
-    const pid = actEl.getAttribute('data-id');
-    if(state.stickers[pid]){
-     sound.yay();
-     ctx.burst(p.x, p.y, ['#FFCF33', '#6EC4FF', '#fff'], 10);
-     ctx.say(pid);
-    }else{
-     sound.pop();
-     launchTo(pid);
+     ctx.burst(p.x, p.y, ['#FFCF33', '#fff'], 7);
     }
     return;
    }
    if(act === 'sun'){
-    sound.chimeDay();
-    ctx.burst(sunNode.p.x + 26, sunNode.p.y, ['#FFE66D', '#FF9A3C', '#fff'], 12);
+    playSunOrderWave();
     return;
    }
-   if(act === 'rocket' || Math.hypot(p.x - rx, p.y - ry) < 62){
+   if(act === 'rocket' || Math.hypot(p.x - rx, p.y - ry) < 54){
     draggingRocket = true;
     dragOffset = { x: rx - p.x, y: ry - p.y };
     dragPrev = { x: rx, y: ry };
-    rScale = .78;
+    rScale = .7;
     sound.pop();
     return;
    }
@@ -995,7 +872,7 @@ function goMap(){
   up(){
    if(!draggingRocket) return;
    draggingRocket = false;
-   rScale = .68;
+   rScale = .58;
    const hit = highlightNearest(rx, ry);
    if(hit){
     launchTo(hit);
@@ -1005,8 +882,10 @@ function goMap(){
   },
   layout: draw,
   hint: () => {
-   const j = planetPos.jupiter || { x: 0, y: 0 };
-   return [[rx, ry], [j.x, j.y]];
+   const m = getCurrentMission();
+   const targetId = m && m.planetId === 'custom' ? 'builder' : (m ? m.planetId : 'uranus');
+   const dest = planetPos[targetId] || planetPos.jupiter || { x: 0, y: 0 };
+   return [[rx, ry], [dest.x, dest.y]];
   }
  });
 
@@ -1014,7 +893,564 @@ function goMap(){
  ctx.idle();
 }
 
-/* ===== SCENE 1: Moon (slow-mo bounce + footprints) ===== */
+/* ===== SCENE 1: Mercury (NEW — tiny planet, sparkling crater geysers!) ===== */
+function enterMercury(){
+ sceneToken++;
+ stopLoop();
+ ctx.clearAll();
+ ctx.layers.tray.innerHTML = '';
+ ctx.layers.cust.innerHTML = '';
+ mode = 'mercury';
+ missionDoneInScene = false;
+ ctx.setNav('home', goMap);
+
+ const stars = makeStars(111, 32, -680, 680, -480, 180);
+ let groundY = 200;
+ let pops = 0;
+ let craters = [];
+ let geysers = [];
+ let starLayer, craterLayer, geyserLayer, sunNode;
+
+ function resetCraters(v){
+  const span = Math.min(v.W - 220, 680);
+  craters = [-0.46, -0.22, 0, 0.24, 0.46].map((u, i) => ({
+   id: i,
+   x: u * span,
+   y: groundY + 42 + (i % 2) * 34,
+   rx: i % 2 === 0 ? 44 : 36,
+   ry: i % 2 === 0 ? 15 : 12,
+   glow: 0
+  }));
+ }
+
+ function draw(){
+  const v = ctx.view;
+  const top = -v.cy;
+  const bottom = v.H - v.cy;
+  groundY = bottom - 175;
+  if(!craters.length) resetCraters(v);
+  else craters.forEach((c, i) => { c.y = groundY + 42 + (i % 2) * 34; });
+
+  ctx.setBackdrop((vw, l) => {
+   const t = -vw.cy;
+   const b = vw.H - vw.cy;
+   const gy = b - 175;
+   l.wall.innerHTML =
+    `<rect x="${-vw.W / 2 - 4}" y="${t - 4}" width="${vw.W + 8}" height="${vw.H + 8}" fill="url(#seMercurySky)"/>` +
+    `<ellipse cx="0" cy="${gy + 168}" rx="${vw.W * .82}" ry="210" fill="#8C93A6"/>` +
+    `<ellipse cx="0" cy="${gy + 184}" rx="${vw.W * .84}" ry="210" fill="#BFC5D4"/>`;
+   l.counter.innerHTML = '';
+  });
+
+  ctx.layers.stage.innerHTML = '';
+  starLayer = ctx.G(ctx.layers.stage, starsMarkup(stars, 0));
+
+  // Giant warm Sun close in Mercury's sky
+  sunNode = ctx.G(
+   ctx.layers.stage,
+   `<g data-act="bigSun" style="cursor:pointer">
+    <circle r="165" fill="url(#seSunGlow)"/>
+    <circle r="92" fill="#FFD147"/>
+    <circle cx="-22" cy="-14" r="7" fill="#7A4918"/>
+    <circle cx="22" cy="-14" r="7" fill="#7A4918"/>
+    <path d="M-20 12Q0 28 20 12" stroke="#7A4918" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+   </g>`,
+   -Math.min(v.W * .28, 220),
+   top + 195
+  );
+
+  // Parked rocket & waving astronaut
+  ctx.G(ctx.layers.stage, `<g transform="scale(.72)">${rocketSvg(state.pilot, 1, false)}</g>`, v.W / 2 - 150, groundY - 36);
+  ctx.G(ctx.layers.stage, pilotSpaceSvg(state.pilot, .76), v.W / 2 - 245, groundY - 40);
+
+  craterLayer = ctx.G(ctx.layers.stage, '');
+  geyserLayer = ctx.G(ctx.layers.stage, '');
+  renderCraters();
+
+  renderSceneBanner(ctx.layers.stage, 'mercury');
+  renderMissionMiniPill(ctx.layers.stage, v, 'mercury', missionProgress.mercury_geysers || 0, 3);
+  renderBackRocket(ctx.layers.stage, v);
+  renderSceneStickerBadge(ctx.layers.stage, v, 'mercury');
+ }
+
+ function renderCraters(){
+  craterLayer.innerHTML = craters.map(c =>
+   `<g data-act="crater" data-idx="${c.id}" transform="translate(${c.x.toFixed(1)} ${c.y.toFixed(1)})" style="cursor:pointer">
+    <ellipse rx="${c.rx}" ry="${c.ry}" fill="#7A8296"/>
+    <ellipse cy="2" rx="${(c.rx * .76).toFixed(1)}" ry="${(c.ry * .7).toFixed(1)}" fill="${c.glow > 0 ? '#FFE680' : '#9AA2B5'}"/>
+    <g transform="translate(0 -12)" opacity="${c.glow > 0 ? 1 : .75}">${STAR_SHAPE(9, '#FFF0A3')}</g>
+   </g>`
+  ).join('');
+ }
+
+ function launchGeyser(c){
+  c.glow = 1;
+  pops++;
+  sound.geyser(pops);
+  const cols = ['#7CE8FF', '#FFE680', '#FFFFFF', '#FF9AD5'];
+  const col = ctx.pick(cols);
+  geysers.push({ x: c.x, y: c.y, h: 20, maxH: ctx.rnd(190, 290), life: 1, col });
+  ctx.burst(c.x, c.y - 40, [col, '#FFFFFF', '#FFE680'], 10);
+  if(pops <= 6) speakLine(countWord(pops));
+  if(sceneBanner) sceneBanner.pop();
+  renderCraters();
+  trackMission('mercury', 1);
+  if(pops >= 3) awardSticker('mercury');
+ }
+
+ draw();
+ startLoop((dt, t) => {
+  if(starLayer && Math.floor(t * 5) !== Math.floor((t - dt) * 5)){
+   starLayer.innerHTML = starsMarkup(stars, t);
+  }
+  let dirtyC = false;
+  for(const c of craters){
+   if(c.glow > 0){
+    c.glow = Math.max(0, c.glow - dt * 1.4);
+    if(c.glow === 0) dirtyC = true;
+   }
+  }
+  if(dirtyC) renderCraters();
+
+  geysers = geysers.filter(g => {
+   g.life -= dt * .95;
+   g.h += (g.maxH - g.h) * Math.min(1, dt * 8);
+   return g.life > 0;
+  });
+  geyserLayer.innerHTML = geysers.map(g =>
+   `<g transform="translate(${g.x.toFixed(1)} ${g.y.toFixed(1)})" opacity="${g.life.toFixed(2)}" pointer-events="none">
+    <path d="M-14 0Q-6 ${(-g.h * .5).toFixed(1)} -22 ${(-g.h).toFixed(1)}Q0 ${(-g.h - 24).toFixed(1)} 22 ${(-g.h).toFixed(1)}Q6 ${(-g.h * .5).toFixed(1)} 14 0Z" fill="${g.col}" opacity=".85"/>
+    <path d="M-6 0Q0 ${(-g.h * .6).toFixed(1)} 0 ${(-g.h).toFixed(1)}Q0 ${(-g.h * .6).toFixed(1)} 6 0Z" fill="#fff" opacity=".9"/>
+    <g transform="translate(-18 ${(-g.h - 10).toFixed(1)})">${STAR_SHAPE(11, '#FFE680')}</g>
+    <g transform="translate(18 ${(-g.h + 8).toFixed(1)})">${STAR_SHAPE(9, '#fff')}</g>
+   </g>`
+  ).join('');
+ });
+
+ ctx.setScreen({
+  say: 'mercury',
+  down(p, id, target){
+   const actEl = getAct(target);
+   const act = actEl && actEl.getAttribute('data-act');
+   if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
+   if(act === 'stickerInfo'){ sound.pop(); ctx.say('mercury'); return; }
+   if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('mercury', true); return; }
+   if(act === 'missionPill'){ speakLine(getCurrentMission().prompt); return; }
+   if(act === 'bigSun'){
+    sound.chimeDay();
+    ctx.burst(sunNode.p.x, sunNode.p.y, ['#FFE66D', '#FF9A3C', '#fff'], 14);
+    return;
+   }
+   if(act === 'crater'){
+    const idx = +actEl.getAttribute('data-idx');
+    const c = craters[idx];
+    if(c) launchGeyser(c);
+    return;
+   }
+   /* Tapping anywhere near the ground fires the nearest crater */
+   if(p.y >= groundY - 40){
+    const nearest = craters.reduce((best, c) =>
+     Math.abs(c.x - p.x) < Math.abs(best.x - p.x) ? c : best, craters[0]);
+    if(nearest) launchGeyser(nearest);
+   }
+  },
+  layout: draw,
+  hint: () => craters[2] ? [[craters[2].x, craters[2].y]] : null
+ });
+ ctx.say('mercury');
+ ctx.idle();
+}
+
+/* ===== SCENE 2: Venus (NEW — blow away golden clouds to reveal bubbly volcanoes!) ===== */
+function enterVenus(){
+ sceneToken++;
+ stopLoop();
+ ctx.clearAll();
+ ctx.layers.tray.innerHTML = '';
+ ctx.layers.cust.innerHTML = '';
+ mode = 'venus';
+ missionDoneInScene = false;
+ ctx.setNav('home', goMap);
+
+ let groundY = 200;
+ let clouds = [];
+ let volcanoes = [];
+ let lavaBubbles = [];
+ let clearedCount = 0;
+ let popsCount = 0;
+ let cloudLayer, volcLayer, lavaLayer;
+
+ function resetClouds(v){
+  const span = Math.min(v.W - 140, 760);
+  clouds = [
+   { x: -span * .36, y: groundY - 125, s: 1.15, vx: 0, blown: false, op: 1 },
+   { x:  0,          y: groundY - 150, s: 1.25, vx: 0, blown: false, op: 1 },
+   { x:  span * .36, y: groundY - 120, s: 1.15, vx: 0, blown: false, op: 1 },
+   { x: -span * .22, y: groundY - 60,  s: 1.05, vx: 0, blown: false, op: 1 },
+   { x:  span * .22, y: groundY - 58,  s: 1.05, vx: 0, blown: false, op: 1 },
+   { x:  0,          y: groundY - 95,  s: 1.1,  vx: 0, blown: false, op: 1 }
+  ];
+ }
+
+ function draw(){
+  const v = ctx.view;
+  groundY = v.H - v.cy - 155;
+  const span = Math.min(v.W - 220, 620);
+  volcanoes = [
+   { id: 0, x: -span * .36, h: 155, w: 120 },
+   { id: 1, x:  0,          h: 205, w: 156 },
+   { id: 2, x:  span * .36, h: 145, w: 112 }
+  ];
+  if(!clouds.length) resetClouds(v);
+
+  ctx.setBackdrop((vw, l) => {
+   const t = -vw.cy;
+   const b = vw.H - vw.cy;
+   const gy = b - 155;
+   l.wall.innerHTML =
+    `<rect x="${-vw.W / 2 - 4}" y="${t - 4}" width="${vw.W + 8}" height="${vw.H + 8}" fill="url(#seVenusSky)"/>` +
+    `<rect x="${-vw.W / 2 - 4}" y="${gy}" width="${vw.W + 8}" height="210" fill="#B55A2A"/>` +
+    `<ellipse cx="0" cy="${gy + 12}" rx="${vw.W * .6}" ry="28" fill="#D97A3C" opacity=".6"/>`;
+   l.counter.innerHTML = '';
+  });
+
+  ctx.layers.stage.innerHTML = '';
+  volcLayer = ctx.G(ctx.layers.stage, '');
+  lavaLayer = ctx.G(ctx.layers.stage, '');
+  cloudLayer = ctx.G(ctx.layers.stage, '');
+
+  renderVolcanoes();
+  renderClouds();
+  renderSceneBanner(ctx.layers.stage, 'venus');
+  renderMissionMiniPill(ctx.layers.stage, v, 'venus', missionProgress.visit_venus || 0, 3);
+  renderBackRocket(ctx.layers.stage, v);
+  renderSceneStickerBadge(ctx.layers.stage, v, 'venus');
+ }
+
+ function renderVolcanoes(){
+  volcLayer.innerHTML = volcanoes.map(vl =>
+   `<g data-act="volcano" data-idx="${vl.id}" transform="translate(${vl.x.toFixed(1)} ${groundY + 18})" style="cursor:pointer">
+    <path d="M${-vl.w / 2} 0L${-vl.w * .2} ${-vl.h}H${vl.w * .2}L${vl.w / 2} 0Z" fill="#7D3324" stroke="#521D14" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M${-vl.w * .2} ${-vl.h}Q0 ${-vl.h + 18} ${vl.w * .2} ${-vl.h}L${vl.w * .28} ${-vl.h + 38}Q0 ${-vl.h + 16} ${-vl.w * .28} ${-vl.h + 38}Z" fill="#FF8C2E"/>
+    <ellipse cy="${-vl.h}" rx="${(vl.w * .2).toFixed(1)}" ry="10" fill="#FFE05C"/>
+   </g>`
+  ).join('');
+ }
+
+ function renderClouds(){
+  cloudLayer.innerHTML = clouds.map((c, i) =>
+   `<g data-act="cloud" data-idx="${i}" transform="translate(${c.x.toFixed(1)} ${c.y.toFixed(1)}) scale(${c.s})" opacity="${c.op.toFixed(2)}" style="cursor:grab">
+    <ellipse cx="0" cy="6" rx="74" ry="36" fill="#E8B454"/>
+    <circle cx="-40" cy="-6" r="34" fill="#FFF0BD"/>
+    <circle cx="0" cy="-18" r="42" fill="#FFE699"/>
+    <circle cx="42" cy="-6" r="32" fill="#FFF0BD"/>
+   </g>`
+  ).join('');
+ }
+
+ function erupt(vl){
+  popsCount++;
+  sound.volcano();
+  const topY = groundY + 18 - vl.h;
+  ctx.burst(vl.x, topY, ['#FFE05C', '#FF8C2E', '#FF5E7E', '#fff'], 12);
+  for(let i = 0; i < 5; i++){
+   lavaBubbles.push({
+    x: vl.x + ctx.rnd(-16, 16),
+    y: topY,
+    vx: ctx.rnd(-95, 95),
+    vy: ctx.rnd(-260, -140),
+    r: ctx.rnd(10, 18),
+    col: ctx.pick(['#FFE05C', '#FF8C2E', '#FF5E7E']),
+    life: 1
+   });
+  }
+  if(popsCount <= 3) speakLine(countWord(popsCount));
+  if(sceneBanner) sceneBanner.pop();
+  if(popsCount >= 2 || clearedCount >= 3) awardSticker('venus');
+ }
+
+ function blowCloud(idx){
+  const c = clouds[idx];
+  if(!c || c.blown) return;
+  c.blown = true;
+  c.vx = (c.x >= 0 ? 1 : -1) * ctx.rnd(420, 620);
+  clearedCount++;
+  sound.wind();
+  ctx.burst(c.x, c.y, ['#FFF0BD', '#FFE066', '#fff'], 8);
+  if(clearedCount <= 3) speakLine(countWord(clearedCount));
+  trackMission('venus', 1);
+  if(clearedCount >= 3) awardSticker('venus');
+  if(clouds.every(cl => cl.blown)){
+   ctx.later(() => {
+    resetClouds(ctx.view);
+    renderClouds();
+   }, 4200);
+  }
+ }
+
+ let swiping = false;
+ draw();
+ startLoop((dt, t) => {
+  let dirty = false;
+  for(const c of clouds){
+   if(c.blown && c.op > 0){
+    c.x += c.vx * dt;
+    c.op = Math.max(0, c.op - dt * 1.15);
+    dirty = true;
+   }else if(!c.blown && !ctx.calm){
+    c.x += Math.sin(t * .9 + c.y) * 8 * dt;
+    dirty = true;
+   }
+  }
+  if(dirty) renderClouds();
+
+  if(Math.random() < .04 && lavaBubbles.length < 10){
+   const vl = ctx.pick(volcanoes);
+   if(vl){
+    lavaBubbles.push({
+     x: vl.x + ctx.rnd(-10, 10),
+     y: groundY + 18 - vl.h,
+     vx: ctx.rnd(-30, 30),
+     vy: ctx.rnd(-120, -70),
+     r: ctx.rnd(7, 12),
+     col: '#FFE05C',
+     life: 1
+    });
+   }
+  }
+  lavaBubbles = lavaBubbles.filter(b => {
+   b.life -= dt * .85;
+   b.vy += 260 * dt;
+   b.x += b.vx * dt;
+   b.y += b.vy * dt;
+   return b.life > 0;
+  });
+  lavaLayer.innerHTML = lavaBubbles.map(b =>
+   `<circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${b.r.toFixed(1)}" fill="${b.col}" opacity="${b.life.toFixed(2)}" pointer-events="none"/>`
+  ).join('');
+ });
+
+ ctx.setScreen({
+  say: 'venus',
+  down(p, id, target){
+   const actEl = getAct(target);
+   const act = actEl && actEl.getAttribute('data-act');
+   if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
+   if(act === 'stickerInfo'){ sound.pop(); ctx.say('venus'); return; }
+   if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('venus', true); return; }
+   if(act === 'missionPill'){ speakLine(getCurrentMission().prompt); return; }
+   if(act === 'cloud'){
+    blowCloud(+actEl.getAttribute('data-idx'));
+    swiping = true;
+    return;
+   }
+   if(act === 'volcano'){
+    const vl = volcanoes[+actEl.getAttribute('data-idx')];
+    if(vl) erupt(vl);
+    return;
+   }
+   swiping = true;
+  },
+  move(p){
+   if(!swiping) return;
+   clouds.forEach((c, i) => {
+    if(!c.blown && Math.hypot(p.x - c.x, p.y - c.y) < 88){
+     blowCloud(i);
+    }
+   });
+  },
+  up(){ swiping = false; },
+  layout: draw,
+  hint: () => {
+   const c = clouds.find(cl => !cl.blown);
+   return c ? [[c.x, c.y], [c.x + 140, c.y]] : [[0, groundY - 80]];
+  }
+ });
+ ctx.say('venus');
+ ctx.idle();
+}
+
+/* ===== SCENE 3: Earth (spin from day to night) ===== */
+function enterEarth(){
+ sceneToken++;
+ stopLoop();
+ ctx.clearAll();
+ ctx.layers.tray.innerHTML = '';
+ ctx.layers.cust.innerHTML = '';
+ mode = 'earth';
+ missionDoneInScene = false;
+ ctx.setNav('home', goMap);
+
+ const stars = makeStars(606, 36, -680, 680, -480, 480);
+ let phase = 0;
+ let vel = 0;
+ let dragging = false, lastX = 0;
+ let sawDay = false, sawNight = false;
+ let earthCY = 0;
+ let isNightNow = false;
+ let skyRect, starLayer, sunG, moonG, earthScroll, lightsG, auroraG;
+
+ function renderContinents(){
+  const tile = (ox) =>
+   `<g transform="translate(${ox} 0)">
+    <path d="M-120 -70Q-70 -110 -20 -65Q0 -20 -48 18Q-90 46 -110 92Q-155 60 -150 -10z" fill="#52C46B"/>
+    <path d="M40 -90Q110 -105 140 -30Q160 35 110 82Q60 95 45 45Q20 -10 40 -90z" fill="#46B862"/>
+    <path d="M-50 110Q10 96 55 128Q25 162 -45 148z" fill="#63D17C"/>
+    <ellipse cx="-80" cy="-115" rx="46" ry="16" fill="#fff" opacity=".82"/>
+    <ellipse cx="95" cy="-42" rx="52" ry="17" fill="#fff" opacity=".8"/>
+    <ellipse cx="-12" cy="58" rx="44" ry="15" fill="#fff" opacity=".76"/>
+   </g>`;
+  return tile(-350) + tile(0) + tile(350);
+ }
+
+ function renderCityLights(){
+  const pts = [[-82, -46], [-64, -24], [-92, 18], [86, -28], [108, 12], [74, 34], [-10, 122], [18, 130]];
+  const tile = (ox) => pts.map(([x, y]) =>
+   `<circle cx="${x + ox}" cy="${y}" r="4.5" fill="#FFE66D"/>`
+  ).join('');
+  return tile(-350) + tile(0) + tile(350);
+ }
+
+ function draw(){
+  const v = ctx.view;
+  earthCY = (-v.cy + (v.H - v.cy)) / 2;
+  ctx.setBackdrop((vw, l) => {
+   const t = -vw.cy;
+   l.wall.innerHTML = `<rect id="seEarthSky" x="${-vw.W / 2 - 4}" y="${t - 4}" width="${vw.W + 8}" height="${vw.H + 8}" fill="#4CA4F5"/>`;
+   l.counter.innerHTML = '';
+  });
+  skyRect = document.getElementById('seEarthSky');
+
+  ctx.layers.stage.innerHTML = '';
+  starLayer = ctx.G(ctx.layers.stage, starsMarkup(stars, 0));
+  auroraG = ctx.G(
+   ctx.layers.stage,
+   `<path d="M-210 -120Q-80 -195 60 -130T240 -140" fill="none" stroke="#57FFBA" stroke-width="26" stroke-linecap="round" opacity=".32"/>
+    <path d="M-160 -100Q-20 -170 110 -110" fill="none" stroke="#9B7CFF" stroke-width="18" stroke-linecap="round" opacity=".28"/>`,
+   0,
+   earthCY
+  );
+  auroraG.setAttribute('pointer-events', 'none');
+
+  const sideX = Math.min(v.W * .34, 290);
+  sunG = ctx.G(
+   ctx.layers.stage,
+   `<g data-act="sun" style="cursor:pointer"><circle r="92" fill="url(#seSunGlow)"/><circle r="52" fill="#FFD93D"/><circle cx="-14" cy="-8" r="5" fill="#7A4918"/><circle cx="14" cy="-8" r="5" fill="#7A4918"/><path d="M-12 10Q0 22 12 10" stroke="#7A4918" stroke-width="4" fill="none" stroke-linecap="round"/></g>`,
+   -sideX,
+   earthCY - 95
+  );
+  moonG = ctx.G(
+   ctx.layers.stage,
+   `<g data-act="moon" style="cursor:pointer"><circle r="48" fill="#FFF3C0"/><circle cx="18" cy="-12" r="40" fill="#18224D"/><circle cx="-16" cy="-4" r="4" fill="#3B4D7A"/><path d="M-16 12Q-8 18 0 12" stroke="#3B4D7A" stroke-width="3.5" fill="none" stroke-linecap="round"/></g>`,
+   sideX,
+   earthCY - 95
+  );
+
+  const eG = ctx.G(ctx.layers.stage, `<circle r="196" fill="url(#seGlowWhite)" opacity=".35"/>`, 0, earthCY);
+  const disc = ctx.G(eG, `<circle data-act="earth" r="175" fill="#2F8CE6" style="cursor:grab"/>`);
+  const clipped = ctx.G(disc, '');
+  clipped.setAttribute('clip-path', 'url(#seEarthClip)');
+  clipped.setAttribute('pointer-events', 'none');
+  earthScroll = ctx.G(clipped, renderContinents());
+  lightsG = ctx.G(clipped, renderCityLights());
+  ctx.G(clipped, `<circle r="175" fill="#0B1130" class="se-night-shade" opacity="0"/>`);
+  ctx.G(eG, `<circle r="175" fill="none" stroke="#9AD6FF" stroke-width="6" opacity=".65"/>`);
+
+  renderSceneBanner(ctx.layers.stage, 'earth');
+  renderMissionMiniPill(ctx.layers.stage, v, 'earth', sawNight ? 1 : 0, 1);
+  renderBackRocket(ctx.layers.stage, v);
+  renderSceneStickerBadge(ctx.layers.stage, v, 'earth');
+ }
+
+ function lerpColor(a, b, u){
+  const r = Math.round(a[0] + (b[0] - a[0]) * u);
+  const g = Math.round(a[1] + (b[1] - a[1]) * u);
+  const bl = Math.round(a[2] + (b[2] - a[2]) * u);
+  return `rgb(${r},${g},${bl})`;
+ }
+
+ draw();
+ startLoop((dt, t) => {
+  if(!dragging){
+   phase += vel * dt;
+   vel *= Math.pow(.18, dt);
+   if(Math.abs(vel) < .01) vel = 0;
+  }
+  const nightAmt = (1 - Math.cos(phase)) / 2;
+  if(nightAmt < .25) sawDay = true;
+  if(nightAmt > .75){
+   sawNight = true;
+   trackMission('earth', 1, true);
+  }
+  if(sawDay && sawNight) awardSticker('earth');
+
+  const nowNight = nightAmt > .55;
+  if(nowNight !== isNightNow){
+   isNightNow = nowNight;
+   if(nowNight) sound.chimeNight();
+   else sound.chimeDay();
+  }
+
+  if(skyRect){
+   const col = nightAmt < .5
+    ? lerpColor([76, 164, 245], [229, 118, 92], nightAmt * 2)
+    : lerpColor([229, 118, 92], [20, 28, 72], (nightAmt - .5) * 2);
+   skyRect.setAttribute('fill', col);
+  }
+  const scrollX = ((phase / (Math.PI * 2)) * 350) % 350;
+  const wrapped = scrollX > 175 ? scrollX - 350 : (scrollX < -175 ? scrollX + 350 : scrollX);
+  ctx.put(earthScroll, wrapped, 0);
+  ctx.put(lightsG, wrapped, 0);
+  lightsG.setAttribute('opacity', Math.max(0, (nightAmt - .45) / .55).toFixed(2));
+  const shade = ctx.layers.stage.querySelector('.se-night-shade');
+  if(shade) shade.setAttribute('opacity', (nightAmt * .42).toFixed(2));
+  starLayer.setAttribute('opacity', Math.max(.08, nightAmt).toFixed(2));
+  if(Math.floor(t * 5) !== Math.floor((t - dt) * 5)){
+   starLayer.innerHTML = starsMarkup(stars, t);
+  }
+  auroraG.setAttribute('opacity', Math.max(0, (nightAmt - .5) * 2).toFixed(2));
+  ctx.put(sunG, sunG.p.x, earthCY - 95 + nightAmt * 210, 1 - nightAmt * .35);
+  sunG.setAttribute('opacity', (1 - nightAmt * .85).toFixed(2));
+  ctx.put(moonG, moonG.p.x, earthCY - 95 + (1 - nightAmt) * 210, .65 + nightAmt * .35);
+  moonG.setAttribute('opacity', (.15 + nightAmt * .85).toFixed(2));
+ });
+
+ ctx.setScreen({
+  say: 'earth',
+  down(p, id, target){
+   const actEl = getAct(target);
+   const act = actEl && actEl.getAttribute('data-act');
+   if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
+   if(act === 'stickerInfo'){ sound.pop(); ctx.say('earth'); return; }
+   if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('earth', true); return; }
+   if(act === 'missionPill'){ speakLine(getCurrentMission().prompt); return; }
+   if(act === 'sun'){ vel = 3.2; sound.chimeDay(); return; }
+   if(act === 'moon'){ vel = 3.2; sound.chimeNight(); return; }
+   dragging = true;
+   lastX = p.x;
+   vel = 0;
+   sound.pop();
+  },
+  move(p){
+   if(!dragging) return;
+   const dx = p.x - lastX;
+   lastX = p.x;
+   phase += dx * .018;
+   vel = dx * .9;
+  },
+  up(){
+   if(!dragging) return;
+   dragging = false;
+   if(Math.abs(vel) < .4) vel = 2.6;
+  },
+  layout: draw,
+  hint: () => [[-110, earthCY], [110, earthCY]]
+ });
+ ctx.say('earth');
+ ctx.idle();
+}
+
+/* ===== SCENE 4: Moon (slow-mo bounce + footprints + counting) ===== */
 function enterMoon(){
  sceneToken++;
  stopLoop();
@@ -1022,6 +1458,7 @@ function enterMoon(){
  ctx.layers.tray.innerHTML = '';
  ctx.layers.cust.innerHTML = '';
  mode = 'moon';
+ missionDoneInScene = false;
  ctx.setNav('home', goMap);
 
  const stars = makeStars(101, 34, -660, 660, -450, 220);
@@ -1056,15 +1493,13 @@ function enterMoon(){
   ctx.layers.stage.innerHTML = '';
   starLayer = ctx.G(ctx.layers.stage, starsMarkup(stars, 0));
 
-  // Earth hanging in the sky
   earthNode = ctx.G(
    ctx.layers.stage,
    `<g data-act="skyEarth" style="cursor:pointer"><circle r="66" fill="url(#seGlowWhite)" opacity=".35"/>${planetMiniSvg('earth', 46)}</g>`,
    Math.min(v.W / 2 - 140, 260),
-   top + 135
+   top + 145
   );
 
-  // Parked rocket
   ctx.G(ctx.layers.stage, `<g transform="scale(.78)">${rocketSvg(state.pilot, 1, false)}</g>`, -v.W / 2 + 170, groundY - 40);
 
   fpLayer = ctx.G(ctx.layers.stage, footprints.map(f =>
@@ -1072,6 +1507,8 @@ function enterMoon(){
   ).join(''));
 
   charNode = ctx.G(ctx.layers.stage, pilotSpaceSvg(state.pilot, 1), charX, charY - 68, 1, spin);
+  renderSceneBanner(ctx.layers.stage, 'moon');
+  renderMissionMiniPill(ctx.layers.stage, v, 'moon', missionProgress.moon_jumps || 0, 3);
   renderBackRocket(ctx.layers.stage, v);
   renderSceneStickerBadge(ctx.layers.stage, v, 'moon');
  }
@@ -1093,7 +1530,7 @@ function enterMoon(){
    starLayer.innerHTML = starsMarkup(stars, t);
   }
   if(air){
-   vy += 420 * dt; // dreamy low Moon gravity
+   vy += 420 * dt;
    charX += vx * dt;
    charY += vy * dt;
    spin += (vx >= 0 ? 1 : -1) * 32 * dt;
@@ -1107,6 +1544,7 @@ function enterMoon(){
     spin = 0;
     jumps++;
     sound.plop();
+    if(jumps <= 3) speakLine(countWord(jumps));
     footprints.push({ x: charX - 10, y: groundY + 4 });
     footprints.push({ x: charX + 12, y: groundY + 8 });
     if(footprints.length > 26) footprints.splice(0, 2);
@@ -1114,6 +1552,7 @@ function enterMoon(){
      `<ellipse cx="${f.x.toFixed(1)}" cy="${f.y.toFixed(1)}" rx="18" ry="6" fill="#9AA7BF" opacity=".82"/>`
     ).join('');
     ctx.burst(charX, groundY + 4, ['#E8EDF7', '#BFC9DC'], 10);
+    trackMission('moon', 1);
     if(jumps >= 2) awardSticker('moon');
    }
   }
@@ -1128,6 +1567,8 @@ function enterMoon(){
    const act = actEl && actEl.getAttribute('data-act');
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'stickerInfo'){ sound.pop(); ctx.say('moon'); return; }
+   if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('moon', true); return; }
+   if(act === 'missionPill'){ speakLine(getCurrentMission().prompt); return; }
    if(act === 'skyEarth'){
     sound.chimeDay();
     ctx.burst(earthNode.p.x, earthNode.p.y, ['#6EC4FF', '#6BE675', '#fff'], 10);
@@ -1142,7 +1583,7 @@ function enterMoon(){
  ctx.idle();
 }
 
-/* ===== SCENE 2: Mars (drive rover + dig up surprises) ===== */
+/* ===== SCENE 5: Mars (drive rover + dig up treasures with counting!) ===== */
 function enterMars(){
  sceneToken++;
  stopLoop();
@@ -1150,6 +1591,7 @@ function enterMars(){
  ctx.layers.tray.innerHTML = '';
  ctx.layers.cust.innerHTML = '';
  mode = 'mars';
+ missionDoneInScene = false;
  ctx.setNav('home', goMap);
 
  let groundY = 200;
@@ -1157,7 +1599,7 @@ function enterMars(){
  let dugCount = 0;
  let mounds = [];
  let surprises = [];
- let roverNode, moundsLayer, surprisesLayer;
+ let roverNode, moundsLayer, surprisesLayer, countPill;
 
  function resetMounds(v){
   mounds = [];
@@ -1187,8 +1629,16 @@ function enterMars(){
   </g>`;
  }
 
+ function updateCountPill(){
+  if(!countPill) return;
+  countPill.innerHTML =
+   `<rect x="-64" y="-20" width="128" height="40" rx="20" fill="#5C2820" fill-opacity=".86" stroke="#FFCF33" stroke-width="3"/>
+    <g transform="translate(-34 0)">${STAR_SHAPE(12, '#FFE680')}</g>
+    <text x="14" y="7" text-anchor="middle" font-size="21" font-weight="900" fill="#FFF8DC" style="font-family:inherit">${dugCount}</text>`;
+ }
+
  function renderMounds(){
-  moundsLayer.innerHTML = mounds.filter(m => !m.dug).map((m, i) =>
+  moundsLayer.innerHTML = mounds.filter(m => !m.dug).map(m =>
    `<g data-act="mound" data-idx="${m.id}" transform="translate(${m.x.toFixed(1)} ${groundY + 12})" style="cursor:pointer">
     <path d="M-54 14Q-32 -32 0 -28T54 14z" fill="#A63F26"/>
     <path d="M-40 12Q-20 -18 0 -16T40 12z" fill="#C95234"/>
@@ -1213,9 +1663,13 @@ function enterMars(){
   surprises.push({ x: m.x, svg: item.svg, scale: .2, bounce: 36, t: 0 });
   if(surprises.length > 7) surprises.shift();
   ctx.burst(m.x, groundY - 8, ['#FF9A66', '#FFE680', '#fff'], 12);
+  if(dugCount === 3) speakLine('Three treasures!');
+  else if(dugCount <= 6) speakLine(countWord(dugCount));
+  updateCountPill();
   renderMounds();
   renderSurprises();
-  if(dugCount >= 2) awardSticker('mars');
+  trackMission('mars', 1);
+  if(dugCount >= 3) awardSticker('mars');
   if(mounds.every(x => x.dug)){
    ctx.later(() => {
     resetMounds(ctx.view);
@@ -1226,7 +1680,6 @@ function enterMars(){
 
  function draw(){
   const v = ctx.view;
-  const top = -v.cy;
   const bottom = v.H - v.cy;
   groundY = bottom - 180;
   if(!mounds.length) resetMounds(v);
@@ -1251,8 +1704,11 @@ function enterMars(){
   moundsLayer = ctx.G(ctx.layers.stage, '');
   surprisesLayer = ctx.G(ctx.layers.stage, '');
   roverNode = ctx.G(ctx.layers.stage, drawRoverSvg(), roverX, groundY - 10);
+  countPill = ctx.G(ctx.layers.stage, '', 0, -v.cy + (v.W >= 860 ? 104 : 116));
+  updateCountPill();
   renderMounds();
   renderSurprises();
+  renderSceneBanner(ctx.layers.stage, 'mars');
   renderBackRocket(ctx.layers.stage, v);
   renderSceneStickerBadge(ctx.layers.stage, v, 'mars');
  }
@@ -1296,6 +1752,7 @@ function enterMars(){
    const act = actEl && actEl.getAttribute('data-act');
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'stickerInfo'){ sound.pop(); ctx.say('mars'); return; }
+   if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('mars', true); return; }
    if(act === 'surprise'){
     const idx = +actEl.getAttribute('data-idx');
     const s = surprises[idx];
@@ -1327,7 +1784,7 @@ function enterMars(){
  ctx.idle();
 }
 
-/* ===== SCENE 3: Jupiter (swirl the giant storm) ===== */
+/* ===== SCENE 6: Jupiter (swirl giant storm + scale comparison!) ===== */
 function enterJupiter(){
  sceneToken++;
  stopLoop();
@@ -1335,6 +1792,7 @@ function enterJupiter(){
  ctx.layers.tray.innerHTML = '';
  ctx.layers.cust.innerHTML = '';
  mode = 'jupiter';
+ missionDoneInScene = false;
  ctx.setNav('home', goMap);
 
  const stars = makeStars(303, 30, -680, 680, -480, 480);
@@ -1366,7 +1824,6 @@ function enterJupiter(){
     <path d="M-260 146Q-50 120 110 156T260 136" fill="none" stroke="#B85C3A" stroke-width="28"/>
    </g>`;
 
-  // Great Red Spot
   stormNode = ctx.G(
    clipped,
    `<g data-act="storm" style="cursor:grab">
@@ -1381,9 +1838,26 @@ function enterJupiter(){
   ribbonsLayer = ctx.G(clipped, '');
   ctx.G(jG, `<circle cx="96" cy="96" r="245" fill="#1F122E" opacity=".2"/>`);
 
-  // Hovering rocket watching the storm
+  // Interactive scale comparison pill: tiny Earth next to BIGGEST PLANET!
+  const compX = v.W >= 860 ? Math.min(v.W * .36, 330) : 0;
+  const compY = v.W >= 860 ? jupCenterY - 170 : (-v.cy + 132);
+  ctx.G(
+   ctx.layers.stage,
+   `<g data-act="scaleCompare" style="cursor:pointer">
+    <rect x="-112" y="-34" width="224" height="68" rx="34" fill="#18224D" fill-opacity=".9" stroke="#FFCF33" stroke-width="3.5"/>
+    <g transform="translate(-74 0)">${planetMiniSvg('earth', 20)}</g>
+    ${showWordLabels()
+     ? `<text x="20" y="-4" text-anchor="middle" font-size="14" font-weight="900" fill="#FFE680" style="font-family:inherit">BIGGEST PLANET!</text>
+        <text x="20" y="16" text-anchor="middle" font-size="15" font-weight="800" fill="#FFF8DC" style="font-family:inherit">11× EARTH</text>`
+     : `<text x="18" y="8" text-anchor="middle" font-size="22" font-weight="900" fill="#FFE680" style="font-family:inherit">11× 🌍</text>`}
+   </g>`,
+   compX,
+   compY
+  );
+
   ctx.G(ctx.layers.stage, `<g transform="rotate(24) scale(.62)">${rocketSvg(state.pilot, 1, true)}</g>`, -Math.min(v.W * .36, 290), jupCenterY - 120);
 
+  renderSceneBanner(ctx.layers.stage, 'jupiter');
   renderBackRocket(ctx.layers.stage, v);
   renderSceneStickerBadge(ctx.layers.stage, v, 'jupiter');
  }
@@ -1425,13 +1899,23 @@ function enterJupiter(){
    const act = actEl && actEl.getAttribute('data-act');
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'stickerInfo'){ sound.pop(); ctx.say('jupiter'); return; }
+   if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('jupiter', true); return; }
+   if(act === 'scaleCompare'){
+    sound.chimeDay();
+    ctx.burst(p.x, p.y, ['#6EC4FF', '#6BE675', '#FFE680', '#fff'], 12);
+    speakLine('Jupiter is the biggest planet! Eleven Earths fit right across!');
+    return;
+   }
    lastP = p;
    taps++;
    swirlSpeed = Math.min(480, swirlSpeed + 180);
    spawnRibbon(p.x, p.y);
    sound.swirl(1 + swirlSpeed / 400);
    ctx.burst(p.x, p.y, ['#FFE680', '#FF8A5B', '#fff'], 6);
-   if(taps >= 3) awardSticker('jupiter');
+   if(taps >= 3){
+    trackMission('jupiter', 1, true);
+    awardSticker('jupiter');
+   }
   },
   move(p){
    if(!lastP) return;
@@ -1445,7 +1929,10 @@ function enterJupiter(){
      sound.swirl(.9 + Math.min(1.2, d / 35));
      toneCd = .12;
     }
-    if(totalSwirl >= 480) awardSticker('jupiter');
+    if(totalSwirl >= 480){
+     trackMission('jupiter', 1, true);
+     awardSticker('jupiter');
+    }
    }
   },
   up(){ lastP = null; },
@@ -1456,7 +1943,7 @@ function enterJupiter(){
  ctx.idle();
 }
 
-/* ===== SCENE 4: Saturn (slide around the rings) ===== */
+/* ===== SCENE 7: Saturn (slide around rings + musical crystal counting 1..6) ===== */
 function enterSaturn(){
  sceneToken++;
  stopLoop();
@@ -1464,6 +1951,7 @@ function enterSaturn(){
  ctx.layers.tray.innerHTML = '';
  ctx.layers.cust.innerHTML = '';
  mode = 'saturn';
+ missionDoneInScene = false;
  ctx.setNav('home', goMap);
 
  const stars = makeStars(404, 34, -680, 680, -480, 480);
@@ -1474,7 +1962,7 @@ function enterSaturn(){
  let targetAngle = null;
  let crystals = [0, 1.05, 2.1, 3.15, 4.2, 5.25].map(a => ({ a, got: false }));
  let gotCount = 0;
- let ringLayerBack, ringLayerFront, sledBack, sledFront, starLayer, satTiltG;
+ let ringLayerBack, ringLayerFront, sledBack, sledFront, starLayer, satTiltG, crystalPill;
 
  function sledSvg(){
   const head = `<g transform="translate(0 -12) scale(.34)">${Playroom.characters && Playroom.characters[state.pilot] ? Playroom.characters[state.pilot].render(false) : ''}</g>`;
@@ -1487,6 +1975,15 @@ function enterSaturn(){
 
  function crystalSvg(){
   return `<g><path d="M0 -18L13 0L0 18L-13 0z" fill="#8EF7FF" stroke="#fff" stroke-width="3"/><circle r="5" fill="#fff"/></g>`;
+ }
+
+ function updateCrystalPill(){
+  if(!crystalPill) return;
+  const wave = crystals.filter(c => c.got).length;
+  crystalPill.innerHTML =
+   `<rect x="-66" y="-19" width="132" height="38" rx="19" fill="#18224D" fill-opacity=".86" stroke="#8EF7FF" stroke-width="3"/>
+    <g transform="translate(-38 0) scale(.62)">${crystalSvg()}</g>
+    <text x="14" y="7" text-anchor="middle" font-size="20" font-weight="900" fill="#FFF8DC" style="font-family:inherit">${wave} / 6</text>`;
  }
 
  function renderCrystals(){
@@ -1519,6 +2016,9 @@ function enterSaturn(){
   sledFront = ctx.G(satTiltG, sledSvg());
   renderCrystals();
 
+  crystalPill = ctx.G(ctx.layers.stage, '', 0, -v.cy + (v.W >= 860 ? 104 : 116));
+  updateCrystalPill();
+  renderSceneBanner(ctx.layers.stage, 'saturn');
   renderBackRocket(ctx.layers.stage, v);
   renderSceneStickerBadge(ctx.layers.stage, v, 'saturn');
  }
@@ -1526,7 +2026,7 @@ function enterSaturn(){
  function toRingAngle(p){
   const rad = 14 * Math.PI / 180;
   const sc = satTiltG.p.s || 1;
-  const dx = (p.x) / sc;
+  const dx = p.x / sc;
   const dy = (p.y - satY) / sc;
   const lx = dx * Math.cos(rad) - dy * Math.sin(rad);
   const ly = dx * Math.sin(rad) + dy * Math.cos(rad);
@@ -1559,11 +2059,13 @@ function enterSaturn(){
 
   for(const c of crystals){
    if(c.got) continue;
-   let d = Math.abs(Math.atan2(Math.sin(angle - c.a), Math.cos(angle - c.a)));
+   const d = Math.abs(Math.atan2(Math.sin(angle - c.a), Math.cos(angle - c.a)));
    if(d < .24){
     c.got = true;
     gotCount++;
-    sound.slide(gotCount);
+    const waveN = crystals.filter(x => x.got).length;
+    sound.slide(waveN - 1);
+    speakLine(countWord(waveN));
     const rad = -14 * Math.PI / 180;
     const sc = satTiltG.p.s || 1;
     const lx = Math.cos(c.a) * RX * sc;
@@ -1572,9 +2074,15 @@ function enterSaturn(){
     const wy = satY + lx * Math.sin(rad) + ly * Math.cos(rad);
     ctx.burst(wx, wy, ['#8EF7FF', '#FFE680', '#fff'], 10);
     renderCrystals();
+    updateCrystalPill();
+    trackMission('saturn', 1);
     if(gotCount >= 3) awardSticker('saturn');
     if(crystals.every(x => x.got)){
-     ctx.later(() => { crystals.forEach(x => { x.got = false; }); renderCrystals(); }, 1500);
+     ctx.later(() => {
+      crystals.forEach(x => { x.got = false; });
+      renderCrystals();
+      updateCrystalPill();
+     }, 1600);
     }
    }
   }
@@ -1587,6 +2095,7 @@ function enterSaturn(){
    const act = actEl && actEl.getAttribute('data-act');
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'stickerInfo'){ sound.pop(); ctx.say('saturn'); return; }
+   if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('saturn', true); return; }
    dragging = true;
    targetAngle = toRingAngle(p);
    angVel = 2.6;
@@ -1607,7 +2116,147 @@ function enterSaturn(){
  ctx.idle();
 }
 
-/* ===== SCENE 5: Neptune (fly a kite in super-fast wind) ===== */
+/* ===== SCENE 8: Uranus (NEW — sideways-rolling ice giant with vertical rings!) ===== */
+function enterUranus(){
+ sceneToken++;
+ stopLoop();
+ ctx.clearAll();
+ ctx.layers.tray.innerHTML = '';
+ ctx.layers.cust.innerHTML = '';
+ mode = 'uranus';
+ missionDoneInScene = false;
+ ctx.setNav('home', goMap);
+
+ const stars = makeStars(7077, 36, -680, 680, -480, 480);
+ let uranusY = 0;
+ let rollPhase = 0;
+ let rollVel = .45;
+ let totalRoll = 0;
+ let taps = 0;
+ let dragging = false, lastY = 0, toneCd = 0;
+ let starLayer, scrollBands, moonsLayer;
+
+ function renderBands(){
+  const tile = (oy) =>
+   `<g transform="translate(0 ${oy})">
+    <rect x="-185" y="-120" width="370" height="36" fill="#C4FBFF" opacity=".42"/>
+    <rect x="-185" y="-42" width="370" height="42" fill="#46B6C9" opacity=".45"/>
+    <rect x="-185" y="40" width="370" height="34" fill="#D4FDFF" opacity=".46"/>
+    <rect x="-185" y="114" width="370" height="36" fill="#3B9EB3" opacity=".4"/>
+   </g>`;
+  return tile(-350) + tile(0) + tile(350);
+ }
+
+ function draw(){
+  const v = ctx.view;
+  uranusY = (-v.cy + (v.H - v.cy)) / 2;
+  ctx.setBackdrop((vw, l) => {
+   const t = -vw.cy;
+   l.wall.innerHTML = `<rect x="${-vw.W / 2 - 4}" y="${t - 4}" width="${vw.W + 8}" height="${vw.H + 8}" fill="url(#seUranusSky)"/>`;
+   l.counter.innerHTML = '';
+  });
+
+  ctx.layers.stage.innerHTML = '';
+  starLayer = ctx.G(ctx.layers.stage, starsMarkup(stars, 0));
+
+  const uG = ctx.G(ctx.layers.stage, '', 0, uranusY, Math.min(1, v.W / 660));
+  /* Vertical rings (back half) */
+  ctx.G(uG, `<g transform="rotate(82)"><ellipse rx="272" ry="62" fill="none" stroke="#9EE8EE" stroke-width="20" opacity=".68"/><ellipse rx="244" ry="50" fill="none" stroke="#D8FDFF" stroke-width="9" opacity=".65"/></g>`);
+
+  /* Planet globe with scrolling vertical bands so it rolls top-to-bottom */
+  ctx.G(uG, `<circle r="192" fill="url(#seGlowWhite)" opacity=".28"/>`);
+  const disc = ctx.G(uG, `<circle data-act="uranus" r="175" fill="url(#seUranusGrad)" style="cursor:grab"/>`);
+  const clipped = ctx.G(disc, '');
+  clipped.setAttribute('clip-path', 'url(#seUranusClip)');
+  clipped.setAttribute('pointer-events', 'none');
+  scrollBands = ctx.G(clipped, renderBands());
+  ctx.G(clipped, `<circle cx="72" cy="56" r="175" fill="#12384A" opacity=".2"/>`);
+
+  /* Vertical rings (front half) */
+  ctx.G(uG, `<g transform="rotate(82)" pointer-events="none"><path d="M -272 0 A 272 62 0 0 0 272 0" fill="none" stroke="#E0FDFF" stroke-width="20" stroke-linecap="round" opacity=".92"/><path d="M -244 0 A 244 50 0 0 0 244 0" fill="none" stroke="#9FE9EE" stroke-width="9" stroke-linecap="round" opacity=".8"/></g>`);
+  moonsLayer = ctx.G(uG, '');
+
+  renderSceneBanner(ctx.layers.stage, 'uranus');
+  renderBackRocket(ctx.layers.stage, v);
+  renderSceneStickerBadge(ctx.layers.stage, v, 'uranus');
+ }
+
+ draw();
+ startLoop((dt, t) => {
+  if(starLayer && Math.floor(t * 5) !== Math.floor((t - dt) * 5)){
+   starLayer.innerHTML = starsMarkup(stars, t);
+  }
+  if(!dragging){
+   rollPhase += rollVel * dt;
+   rollVel = .45 + (rollVel - .45) * Math.pow(.28, dt);
+  }
+  if(toneCd > 0) toneCd -= dt;
+  const scrollY = ((rollPhase / (Math.PI * 2)) * 350) % 350;
+  const wrapped = scrollY > 175 ? scrollY - 350 : (scrollY < -175 ? scrollY + 350 : scrollY);
+  ctx.put(scrollBands, 0, wrapped);
+
+  /* 2 tiny icy moons orbiting vertically along the ring tilt */
+  const m1a = rollPhase * 1.1;
+  const m2a = rollPhase * 1.1 + Math.PI;
+  const rad = 82 * Math.PI / 180;
+  const mPos = (ang, rx, ry) => {
+   const lx = Math.cos(ang) * rx;
+   const ly = Math.sin(ang) * ry;
+   return [lx * Math.cos(rad) - ly * Math.sin(rad), lx * Math.sin(rad) + ly * Math.cos(rad)];
+  };
+  const [m1x, m1y] = mPos(m1a, 272, 62);
+  const [m2x, m2y] = mPos(m2a, 244, 50);
+  moonsLayer.innerHTML =
+   `<circle cx="${m1x.toFixed(1)}" cy="${m1y.toFixed(1)}" r="12" fill="#E8FAFF" stroke="#8AD6E0" stroke-width="2.5"/>` +
+   `<circle cx="${m2x.toFixed(1)}" cy="${m2y.toFixed(1)}" r="9" fill="#C4F4FF" stroke="#62B5C7" stroke-width="2"/>`;
+ });
+
+ ctx.setScreen({
+  say: 'uranus',
+  down(p, id, target){
+   const actEl = getAct(target);
+   const act = actEl && actEl.getAttribute('data-act');
+   if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
+   if(act === 'stickerInfo'){ sound.pop(); ctx.say('uranus'); return; }
+   if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('uranus', true); return; }
+   dragging = true;
+   lastY = p.y;
+   taps++;
+   rollVel = 5.2;
+   sound.iceRoll(1 + (taps % 4) * .16);
+   ctx.burst(p.x, p.y, ['#B8FAFF', '#FFFFFF', '#76DADE'], 8);
+   if(taps >= 3){
+    trackMission('uranus', 1, true);
+    awardSticker('uranus');
+   }
+  },
+  move(p){
+   if(!dragging) return;
+   const dy = p.y - lastY;
+   lastY = p.y;
+   rollPhase += dy * .022;
+   rollVel = dy * .9;
+   totalRoll += Math.abs(dy);
+   if(toneCd <= 0 && Math.abs(dy) > 4){
+    sound.iceRoll(.9 + Math.min(.8, Math.abs(dy) / 30));
+    toneCd = .12;
+   }
+   if(totalRoll >= 260){
+    trackMission('uranus', 1, true);
+    awardSticker('uranus');
+   }
+  },
+  up(){
+   dragging = false;
+  },
+  layout: draw,
+  hint: () => [[0, uranusY - 120], [0, uranusY + 120]]
+ });
+ ctx.say('uranus');
+ ctx.idle();
+}
+
+/* ===== SCENE 9: Neptune (fly a kite in super-fast wind + counting star clouds) ===== */
 function enterNeptune(){
  sceneToken++;
  stopLoop();
@@ -1615,6 +2264,7 @@ function enterNeptune(){
  ctx.layers.tray.innerHTML = '';
  ctx.layers.cust.innerHTML = '';
  mode = 'neptune';
+ missionDoneInScene = false;
  ctx.setNav('home', goMap);
 
  const KITE_PALETTES = [
@@ -1696,6 +2346,8 @@ function enterNeptune(){
   ctx.G(ctx.layers.stage, pilotSpaceSvg(state.pilot, .96), handX - 24, groundY - 56);
   kiteNode = ctx.G(ctx.layers.stage, kiteSvg(), kiteX, kiteY);
 
+  renderSceneBanner(ctx.layers.stage, 'neptune');
+  renderMissionMiniPill(ctx.layers.stage, v, 'neptune', missionProgress.neptune_kite || 0, 3);
   renderBackRocket(ctx.layers.stage, v);
   renderSceneStickerBadge(ctx.layers.stage, v, 'neptune');
  }
@@ -1726,7 +2378,9 @@ function enterNeptune(){
     hits++;
     kiteSpin = 360;
     sound.wind();
+    if(hits <= 3) speakLine(countWord(hits));
     ctx.burst(c.x, c.y, ['#BCE9FF', '#FFE680', '#fff'], 10);
+    trackMission('neptune', 1);
     if(hits >= 2) awardSticker('neptune');
    }
   }
@@ -1766,6 +2420,8 @@ function enterNeptune(){
    const act = actEl && actEl.getAttribute('data-act');
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'stickerInfo'){ sound.pop(); ctx.say('neptune'); return; }
+   if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('neptune', true); return; }
+   if(act === 'missionPill'){ speakLine(getCurrentMission().prompt); return; }
    if(act === 'kite'){
     paletteIdx = (paletteIdx + 1) % KITE_PALETTES.length;
     kiteNode.innerHTML = kiteSvg();
@@ -1792,182 +2448,7 @@ function enterNeptune(){
  ctx.idle();
 }
 
-/* ===== SCENE 6: Earth (spin from day to night) ===== */
-function enterEarth(){
- sceneToken++;
- stopLoop();
- ctx.clearAll();
- ctx.layers.tray.innerHTML = '';
- ctx.layers.cust.innerHTML = '';
- mode = 'earth';
- ctx.setNav('home', goMap);
-
- const stars = makeStars(606, 36, -680, 680, -480, 480);
- let phase = 0; // 0 = day, PI = night
- let vel = 0;
- let dragging = false, lastX = 0;
- let sawDay = false, sawNight = false;
- let earthCY = 0;
- let isNightNow = false;
- let skyRect, starLayer, sunG, moonG, earthScroll, lightsG, auroraG;
-
- function renderContinents(){
-  const tile = (ox) =>
-   `<g transform="translate(${ox} 0)">
-    <path d="M-120 -70Q-70 -110 -20 -65Q0 -20 -48 18Q-90 46 -110 92Q-155 60 -150 -10z" fill="#52C46B"/>
-    <path d="M40 -90Q110 -105 140 -30Q160 35 110 82Q60 95 45 45Q20 -10 40 -90z" fill="#46B862"/>
-    <path d="M-50 110Q10 96 55 128Q25 162 -45 148z" fill="#63D17C"/>
-    <ellipse cx="-80" cy="-115" rx="46" ry="16" fill="#fff" opacity=".82"/>
-    <ellipse cx="95" cy="-42" rx="52" ry="17" fill="#fff" opacity=".8"/>
-    <ellipse cx="-12" cy="58" rx="44" ry="15" fill="#fff" opacity=".76"/>
-   </g>`;
-  return tile(-350) + tile(0) + tile(350);
- }
-
- function renderCityLights(){
-  const pts = [[-82, -46], [-64, -24], [-92, 18], [86, -28], [108, 12], [74, 34], [-10, 122], [18, 130]];
-  const tile = (ox) => pts.map(([x, y]) =>
-   `<circle cx="${x + ox}" cy="${y}" r="4.5" fill="#FFE66D"/>`
-  ).join('');
-  return tile(-350) + tile(0) + tile(350);
- }
-
- function draw(){
-  const v = ctx.view;
-  earthCY = (-v.cy + (v.H - v.cy)) / 2;
-  ctx.setBackdrop((vw, l) => {
-   const t = -vw.cy;
-   l.wall.innerHTML = `<rect id="seEarthSky" x="${-vw.W / 2 - 4}" y="${t - 4}" width="${vw.W + 8}" height="${vw.H + 8}" fill="#4CA4F5"/>`;
-   l.counter.innerHTML = '';
-  });
-  skyRect = document.getElementById('seEarthSky');
-
-  ctx.layers.stage.innerHTML = '';
-  starLayer = ctx.G(ctx.layers.stage, starsMarkup(stars, 0));
-  auroraG = ctx.G(
-   ctx.layers.stage,
-   `<path d="M-210 -120Q-80 -195 60 -130T240 -140" fill="none" stroke="#57FFBA" stroke-width="26" stroke-linecap="round" opacity=".32"/>
-    <path d="M-160 -100Q-20 -170 110 -110" fill="none" stroke="#9B7CFF" stroke-width="18" stroke-linecap="round" opacity=".28"/>`,
-   0,
-   earthCY
-  );
-  auroraG.setAttribute('pointer-events', 'none');
-
-  // Sun & Moon
-  const sideX = Math.min(v.W * .34, 290);
-  sunG = ctx.G(
-   ctx.layers.stage,
-   `<g data-act="sun" style="cursor:pointer"><circle r="92" fill="url(#seSunGlow)"/><circle r="52" fill="#FFD93D"/><circle cx="-14" cy="-8" r="5" fill="#7A4918"/><circle cx="14" cy="-8" r="5" fill="#7A4918"/><path d="M-12 10Q0 22 12 10" stroke="#7A4918" stroke-width="4" fill="none" stroke-linecap="round"/></g>`,
-   -sideX,
-   earthCY - 95
-  );
-  moonG = ctx.G(
-   ctx.layers.stage,
-   `<g data-act="moon" style="cursor:pointer"><circle r="48" fill="#FFF3C0"/><circle cx="18" cy="-12" r="40" fill="#18224D"/><circle cx="-16" cy="-4" r="4" fill="#3B4D7A"/><path d="M-16 12Q-8 18 0 12" stroke="#3B4D7A" stroke-width="3.5" fill="none" stroke-linecap="round"/></g>`,
-   sideX,
-   earthCY - 95
-  );
-
-  // Earth
-  const eG = ctx.G(ctx.layers.stage, `<circle r="196" fill="url(#seGlowWhite)" opacity=".35"/>`, 0, earthCY);
-  const disc = ctx.G(eG, `<circle data-act="earth" r="175" fill="#2F8CE6" style="cursor:grab"/>`);
-  const clipped = ctx.G(disc, '');
-  clipped.setAttribute('clip-path', 'url(#seEarthClip)');
-  clipped.setAttribute('pointer-events', 'none');
-  earthScroll = ctx.G(clipped, renderContinents());
-  lightsG = ctx.G(clipped, renderCityLights());
-  ctx.G(clipped, `<circle r="175" fill="#0B1130" class="se-night-shade" opacity="0"/>`);
-  ctx.G(eG, `<circle r="175" fill="none" stroke="#9AD6FF" stroke-width="6" opacity=".65"/>`);
-
-  renderBackRocket(ctx.layers.stage, v);
-  renderSceneStickerBadge(ctx.layers.stage, v, 'earth');
- }
-
- function lerpColor(a, b, u){
-  const r = Math.round(a[0] + (b[0] - a[0]) * u);
-  const g = Math.round(a[1] + (b[1] - a[1]) * u);
-  const bl = Math.round(a[2] + (b[2] - a[2]) * u);
-  return `rgb(${r},${g},${bl})`;
- }
-
- draw();
- startLoop((dt, t) => {
-  if(!dragging){
-   phase += vel * dt;
-   vel *= Math.pow(.18, dt);
-   if(Math.abs(vel) < .01) vel = 0;
-  }
-  const nightAmt = (1 - Math.cos(phase)) / 2; // 0 day, 1 night
-  if(nightAmt < .25) sawDay = true;
-  if(nightAmt > .75) sawNight = true;
-  if(sawDay && sawNight) awardSticker('earth');
-
-  const nowNight = nightAmt > .55;
-  if(nowNight !== isNightNow){
-   isNightNow = nowNight;
-   if(nowNight) sound.chimeNight();
-   else sound.chimeDay();
-  }
-
-  // Sky tint: blue day -> coral sunset -> deep night
-  if(skyRect){
-   const col = nightAmt < .5
-    ? lerpColor([76, 164, 245], [229, 118, 92], nightAmt * 2)
-    : lerpColor([229, 118, 92], [20, 28, 72], (nightAmt - .5) * 2);
-   skyRect.setAttribute('fill', col);
-  }
-  const scrollX = ((phase / (Math.PI * 2)) * 350) % 350;
-  const wrapped = scrollX > 175 ? scrollX - 350 : (scrollX < -175 ? scrollX + 350 : scrollX);
-  ctx.put(earthScroll, wrapped, 0);
-  ctx.put(lightsG, wrapped, 0);
-  lightsG.setAttribute('opacity', Math.max(0, (nightAmt - .45) / .55).toFixed(2));
-  const shade = ctx.layers.stage.querySelector('.se-night-shade');
-  if(shade) shade.setAttribute('opacity', (nightAmt * .42).toFixed(2));
-  starLayer.setAttribute('opacity', Math.max(.08, nightAmt).toFixed(2));
-  if(Math.floor(t * 5) !== Math.floor((t - dt) * 5)){
-   starLayer.innerHTML = starsMarkup(stars, t);
-  }
-  auroraG.setAttribute('opacity', Math.max(0, (nightAmt - .5) * 2).toFixed(2));
-  ctx.put(sunG, sunG.p.x, earthCY - 95 + nightAmt * 210, 1 - nightAmt * .35);
-  sunG.setAttribute('opacity', (1 - nightAmt * .85).toFixed(2));
-  ctx.put(moonG, moonG.p.x, earthCY - 95 + (1 - nightAmt) * 210, .65 + nightAmt * .35);
-  moonG.setAttribute('opacity', (.15 + nightAmt * .85).toFixed(2));
- });
-
- ctx.setScreen({
-  say: 'earth',
-  down(p, id, target){
-   const actEl = getAct(target);
-   const act = actEl && actEl.getAttribute('data-act');
-   if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
-   if(act === 'stickerInfo'){ sound.pop(); ctx.say('earth'); return; }
-   if(act === 'sun'){ vel = 3.2; sound.chimeDay(); return; }
-   if(act === 'moon'){ vel = 3.2; sound.chimeNight(); return; }
-   dragging = true;
-   lastX = p.x;
-   vel = 0;
-   sound.pop();
-  },
-  move(p){
-   if(!dragging) return;
-   const dx = p.x - lastX;
-   lastX = p.x;
-   phase += dx * .018;
-   vel = dx * .9;
-  },
-  up(){
-   if(!dragging) return;
-   dragging = false;
-   if(Math.abs(vel) < .4) vel = 2.6;
-  },
-  layout: draw,
-  hint: () => [[-110, earthCY], [110, earthCY]]
- });
- ctx.say('earth');
- ctx.idle();
-}
-
-/* ===== SCENE 7: Build Your Own Silly Planet ===== */
+/* ===== SCENE 10: Build Your Own Silly Planet (+ Land Rocket!) ===== */
 function enterBuilder(){
  sceneToken++;
  stopLoop();
@@ -1983,10 +2464,14 @@ function enterBuilder(){
  let dragAlienIdx = -1;
  let starLayer, planetNode, uiLayer;
 
+ function customTitle(){
+  const dName = Playroom.progress ? Playroom.progress.getDisplayName() : '';
+  return dName ? `${dName}'S PLANET` : 'MY PLANET';
+ }
+
  function drawPlanet(){
   const custom = state.custom;
   planetNode.innerHTML = renderCustomPlanet(custom, 136, 'seBuildClip', false, 1);
-  // Render interactive aliens separately so they can be dragged & tapped
   (custom.aliens || []).forEach((a, i) => {
    const ag = ctx.G(
     planetNode,
@@ -2004,8 +2489,8 @@ function enterBuilder(){
   const bottom = v.H - v.cy;
   const swatchY = bottom - 76;
   const tabY = bottom - 156;
+  const wide = v.W >= 860;
 
-  // 4 zero-reading category tabs
   const tabs = [
    { id: 'color', icon: '<circle r="18" fill="#F0507E"/><circle cx="7" cy="-6" r="8" fill="#FFE047"/>' },
    { id: 'pattern', icon: '<circle r="18" fill="#52B4FF"/><circle cx="-6" cy="-5" r="5" fill="#fff"/><circle cx="7" cy="6" r="6" fill="#fff"/>' },
@@ -2028,7 +2513,6 @@ function enterBuilder(){
    );
   });
 
-  // Swatch bar background
   let items = [];
   if(activeTab === 'color'){
    items = BUILD_COLORS.map(c => ({
@@ -2079,7 +2563,7 @@ function enterBuilder(){
    );
   });
 
-  // Randomize wand button (bottom-right, or slightly higher on narrow screens)
+  // Randomize wand button (right side)
   const wandY = v.W < 560 ? tabY - 82 : tabY;
   ctx.G(
    uiLayer,
@@ -2090,6 +2574,24 @@ function enterBuilder(){
    </g>`,
    v.W / 2 - (v.W < 560 ? 58 : 74),
    wandY
+  );
+
+  // Land Rocket! button (right side above wand)
+  const landW = showWordLabels() ? 196 : 84;
+  const landX = wide ? (v.W / 2 - 122) : 0;
+  const landY = wide ? (planetY - 40) : (-v.cy + 132);
+  ctx.G(
+   uiLayer,
+   `<g data-act="landRocket" style="cursor:pointer">
+    <rect x="${(-landW / 2).toFixed(1)}" y="-30" width="${landW}" height="60" rx="30" fill="#1C5C38" opacity=".45" transform="translate(0 4)"/>
+    <rect x="${(-landW / 2).toFixed(1)}" y="-30" width="${landW}" height="60" rx="30" fill="#3FA34D" stroke="#FFE680" stroke-width="4.5"/>
+    <g transform="translate(${showWordLabels() ? (-landW / 2 + 34) : 0} 2)">${landRocketIconSvg()}</g>
+    ${showWordLabels()
+     ? `<text x="16" y="7" text-anchor="middle" font-size="18" font-weight="900" fill="#FFFFFF" style="font-family:inherit">LAND ROCKET!</text>`
+     : ''}
+   </g>`,
+   landX,
+   landY
   );
 
   // Clear aliens button when aliens exist
@@ -2110,7 +2612,7 @@ function enterBuilder(){
   const v = ctx.view;
   const top = -v.cy;
   const bottom = v.H - v.cy;
-  planetY = (top + (bottom - 180)) / 2 + 8;
+  planetY = (top + (bottom - 180)) / 2 + (v.W >= 860 ? 12 : 26);
   setSpaceBackdrop();
   ctx.layers.stage.innerHTML = '';
   starLayer = ctx.G(ctx.layers.stage, starsMarkup(stars, 0));
@@ -2118,6 +2620,7 @@ function enterBuilder(){
   uiLayer = ctx.G(ctx.layers.stage, '');
   drawPlanet();
   drawUi(v);
+  renderSceneBanner(ctx.layers.stage, 'custom', customTitle());
   renderBackRocket(ctx.layers.stage, v);
  }
 
@@ -2137,6 +2640,12 @@ function enterBuilder(){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
+   if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('builder', true); return; }
+   if(act === 'landRocket'){
+    sound.whoosh();
+    enterCustomSurface();
+    return;
+   }
    if(act === 'tab'){
     activeTab = actEl.getAttribute('data-tab');
     sound.pop();
@@ -2224,15 +2733,531 @@ function enterBuilder(){
  ctx.idle();
 }
 
+/* ===== SCENE 11: Land on Your Custom Planet! (NEW) ===== */
+function enterCustomSurface(){
+ sceneToken++;
+ stopLoop();
+ ctx.clearAll();
+ ctx.layers.tray.innerHTML = '';
+ ctx.layers.cust.innerHTML = '';
+ mode = 'custom_surface';
+ missionDoneInScene = false;
+ ctx.setNav('home', goMap);
+
+ state.customEdited = true;
+ saveState(state);
+ if(Playroom.progress) Playroom.progress.unlock('space:custom');
+
+ const stars = makeStars(808, 42, -700, 700, -480, 180);
+ let groundY = 200;
+ let charX = -60, charY = groundY, vx = 0, vy = 0, air = false;
+ let alienActors = [];
+ let starLayer, charNode, aliensLayer;
+
+ function customTitle(){
+  const dName = Playroom.progress ? Playroom.progress.getDisplayName() : '';
+  return dName ? `${dName}'S PLANET` : 'MY PLANET';
+ }
+
+ function buildAliens(v){
+  const list = (state.custom.aliens && state.custom.aliens.length)
+   ? state.custom.aliens
+   : [{ type: 'blob', x: 0, y: 0 }];
+  const span = Math.min(v.W - 260, 620);
+  alienActors = list.slice(0, 8).map((a, i) => ({
+   id: i,
+   type: a.type,
+   x: list.length === 1 ? 60 : (-span / 2 + (i / Math.max(1, list.length - 1)) * span),
+   ph: i * 1.3,
+   hop: 0
+  }));
+ }
+
+ function draw(){
+  const v = ctx.view;
+  const col = colorById(state.custom.color);
+  groundY = v.H - v.cy - 170;
+  if(!air) charY = groundY;
+  charX = ctx.clamp(charX, -v.W / 2 + 110, v.W / 2 - 110);
+  buildAliens(v);
+
+  ctx.setBackdrop((vw, l) => {
+   const t = -vw.cy;
+   const b = vw.H - vw.cy;
+   const gy = b - 170;
+   const ringStroke = state.custom.ring === 'rainbow' ? 'url(#seRainbow)'
+    : state.custom.ring === 'ice' ? '#B9ECFF'
+    : state.custom.ring === 'stars' ? '#FFE169'
+    : '#F5C96B';
+   const ringArc = state.custom.ring !== 'none'
+    ? `<path d="M ${-vw.W * .6} ${gy - 40} Q 0 ${t + 40} ${vw.W * .6} ${gy - 10}" fill="none" stroke="${ringStroke}" stroke-width="28" opacity=".48" stroke-linecap="round"/>`
+    : '';
+   const pattern = renderPatternSvg(state.custom.pattern, col, 260);
+   l.wall.innerHTML =
+    `<rect x="${-vw.W / 2 - 4}" y="${t - 4}" width="${vw.W + 8}" height="${vw.H + 8}" fill="url(#seSpaceBg)"/>` +
+    ringArc +
+    `<ellipse cx="0" cy="${gy + 165}" rx="${vw.W * .88}" ry="215" fill="${col.dark}"/>` +
+    `<ellipse cx="0" cy="${gy + 185}" rx="${vw.W * .9}" ry="215" fill="${col.fill}"/>` +
+    `<g transform="translate(0 ${gy + 180})" opacity=".55">${pattern}</g>`;
+   l.counter.innerHTML = '';
+  });
+
+  ctx.layers.stage.innerHTML = '';
+  starLayer = ctx.G(ctx.layers.stage, starsMarkup(stars, 0));
+
+  // Parked rocket
+  ctx.G(ctx.layers.stage, `<g transform="scale(.74)">${rocketSvg(state.pilot, 1, false)}</g>`, -v.W / 2 + 168, groundY - 40);
+
+  aliensLayer = ctx.G(ctx.layers.stage, '');
+  charNode = ctx.G(ctx.layers.stage, pilotSpaceSvg(state.pilot, 1), charX, charY - 68);
+
+  // Edit planet button next to back rocket
+  ctx.G(
+   ctx.layers.stage,
+   `<g data-act="editPlanet" style="cursor:pointer">
+    <circle r="40" fill="#8F5BC9" stroke="#fff" stroke-width="4"/>
+    <path d="M-12 12L10 -10L15 -5L-7 17z" fill="#FFCF33"/>
+   </g>`,
+   -v.W / 2 + 178,
+   v.H - v.cy - 76
+  );
+
+  renderSceneBanner(ctx.layers.stage, 'custom', customTitle());
+  renderBackRocket(ctx.layers.stage, v);
+ }
+
+ draw();
+ trackMission('custom', 1, true);
+ ctx.say('custom_land');
+
+ startLoop((dt, t) => {
+  if(starLayer && Math.floor(t * 5) !== Math.floor((t - dt) * 5)){
+   starLayer.innerHTML = starsMarkup(stars, t);
+  }
+  if(air){
+   vy += 450 * dt;
+   charX += vx * dt;
+   charY += vy * dt;
+   const lim = ctx.view.W / 2 - 110;
+   if(charX < -lim || charX > lim){ charX = ctx.clamp(charX, -lim, lim); vx *= -.5; }
+   if(charY >= groundY){
+    charY = groundY;
+    vy = 0;
+    vx = 0;
+    air = false;
+    sound.plop();
+    ctx.burst(charX, groundY + 4, [colorById(state.custom.color).light, '#fff', '#FFE680'], 9);
+   }
+  }
+  const bob = air ? 0 : Math.sin(t * 2.4) * 3;
+  ctx.put(charNode, charX, charY - 68 + bob, 1, air ? Math.sin(t * 5) * 14 : 0);
+
+  aliensLayer.innerHTML = alienActors.map(a => {
+   if(a.hop > 0) a.hop = Math.max(0, a.hop - dt * 110);
+   if(!air && Math.abs(charX - a.x) < 62 && a.hop === 0){
+    a.hop = 32;
+   }
+   const yOff = Math.abs(Math.sin(t * 2.2 + a.ph)) * -10 - a.hop;
+   return `<g data-act="surfaceAlien" data-idx="${a.id}" transform="translate(${a.x.toFixed(1)} ${(groundY + 18 + yOff).toFixed(1)})" style="cursor:pointer">${alienSvg(a.type, 1.25)}</g>`;
+  }).join('');
+ });
+
+ ctx.setScreen({
+  say: 'custom_land',
+  down(p, id, target){
+   const actEl = getAct(target);
+   const act = actEl && actEl.getAttribute('data-act');
+   if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
+   if(act === 'editPlanet'){ sound.pop(); enterBuilder(); return; }
+   if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('custom_land', true); return; }
+   if(act === 'surfaceAlien'){
+    const a = alienActors[+actEl.getAttribute('data-idx')];
+    if(a){
+     a.hop = 58;
+     sound.alien();
+     ctx.say('alien');
+     ctx.burst(a.x, groundY - 22, ['#FFE047', '#FF79B0', '#6BE675', '#fff'], 10);
+    }
+    return;
+   }
+   const v = ctx.view;
+   const tx = ctx.clamp(p.x, -v.W / 2 + 110, v.W / 2 - 110);
+   vx = ctx.clamp((tx - charX) * 1.15, -340, 340);
+   vy = -490;
+   air = true;
+   sound.boingSlow();
+   ctx.burst(charX, groundY, [colorById(state.custom.color).light, '#fff'], 7);
+  },
+  layout: draw,
+  hint: () => [[charX + 120, groundY - 120]]
+ });
+ ctx.idle();
+}
+
+/* ===== SCENE 12: Space Passport Book + 3 Fun Facts + Kid Mic! ===== */
+function enterPassport(returnTo = 'map'){
+ sceneToken++;
+ stopLoop();
+ ctx.clearAll();
+ ctx.layers.tray.innerHTML = '';
+ ctx.layers.cust.innerHTML = '';
+ ctx.layers.stage.innerHTML = '';
+ ctx.drawPips(null, 0);
+ mode = 'passport';
+ ctx.setNav('dashboard', ctx.goDashboard);
+ setSpaceBackdrop();
+
+ let detailWorldId = null;
+ let micMessage = '';
+ let modalLayer = null;
+
+ function closeDetail(){
+  if(Playroom.audio && Playroom.audio.stopKidRecord) Playroom.audio.stopKidRecord(true);
+  detailWorldId = null;
+  micMessage = '';
+  if(modalLayer) modalLayer.innerHTML = '';
+  drawGrid();
+ }
+
+ function renderDetailModal(){
+  if(!modalLayer) return;
+  modalLayer.innerHTML = '';
+  if(!detailWorldId) return;
+
+  const v = ctx.view;
+  const w = WORLDS[detailWorldId] || WORLDS.earth;
+  const fIdx = (state.factIdx && state.factIdx[detailWorldId]) || 0;
+  const fact = w.facts[fIdx % w.facts.length];
+  const kidKey = 'kid:space:' + detailWorldId;
+  const hasKid = Playroom.audio && Playroom.audio.hasClip && Playroom.audio.hasClip(kidKey);
+  const recState = Playroom.audio && Playroom.audio.isKidRecording ? Playroom.audio.isKidRecording() : { active: false };
+  const isRec = recState.active && recState.key === kidKey;
+
+  const mW = Math.min(v.W - 56, 560);
+  const mH = Math.min(v.H - 120, 620);
+  const mY = (-v.cy + (v.H - v.cy)) / 2;
+
+  const artHtml = detailWorldId === 'custom'
+   ? renderCustomPlanet(state.custom, 62, 'seIconBuildClip', true, .72)
+   : planetMiniSvg(detailWorldId, 66);
+
+  const factLines = wrapTextLines(fact, v.W >= 620 ? 34 : 28, 3);
+  const factTextSvg = factLines.map((ln, i) =>
+   `<tspan x="0" dy="${i === 0 ? 0 : 28}">${escapeXml(ln)}</tspan>`
+  ).join('');
+
+  const dotsHtml = [0, 1, 2].map(i =>
+   `<circle cx="${(i - 1) * 24}" cy="0" r="${i === fIdx ? 7.5 : 5.5}" fill="${i === fIdx ? '#FFCF33' : '#5970B8'}"/>`
+  ).join('');
+
+  const noticeHtml = micMessage
+   ? `<text y="${(mH / 2 - 22).toFixed(1)}" text-anchor="middle" font-size="14.5" font-weight="700" fill="#FFB3A7" style="font-family:inherit">${escapeXml(micMessage)}</text>`
+   : '';
+
+  const playBtnX = hasKid ? 84 : 0;
+  const recBtnX = hasKid ? -84 : 0;
+
+  modalLayer.innerHTML =
+   `<g>
+    <rect data-act="closeDetail" x="${-v.W / 2 - 4}" y="${-v.cy - 4}" width="${v.W + 8}" height="${v.H + 8}" fill="#090D24" opacity=".68" style="cursor:pointer"/>
+    <g transform="translate(0 ${mY.toFixed(1)})">
+     <rect x="${(-mW / 2).toFixed(1)}" y="${(-mH / 2).toFixed(1)}" width="${mW}" height="${mH}" rx="34" fill="url(#sePassportBg)" stroke="#FFCF33" stroke-width="6"/>
+     <!-- Close X -->
+     <g data-act="closeDetail" transform="translate(${(mW / 2 - 38).toFixed(1)} ${(-mH / 2 + 38).toFixed(1)})" style="cursor:pointer">
+      <circle r="24" fill="#324694" stroke="#fff" stroke-width="3"/>
+      <path d="M-8 -8L8 8M8 -8L-8 8" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/>
+     </g>
+     <!-- Order Subtitle & World Name -->
+     <text y="${(-mH / 2 + 44).toFixed(1)}" text-anchor="middle" font-size="15" font-weight="800" fill="#FFCF33" style="font-family:inherit;letter-spacing:1px">${escapeXml(w.subtitle)}</text>
+     <text y="${(-mH / 2 + 86).toFixed(1)}" text-anchor="middle" font-size="38" font-weight="900" fill="#FFF8DC" style="font-family:inherit;letter-spacing:1.2px">${escapeXml(w.name)}</text>
+     <!-- Planet art (tap for next fact) -->
+     <g data-act="nextFact" transform="translate(0 ${(-mH / 2 + 186).toFixed(1)})" style="cursor:pointer">
+      <circle r="86" fill="url(#seGlowWhite)" opacity=".2"/>
+      ${artHtml}
+     </g>
+     <!-- Fun Fact Card -->
+     <g data-act="nextFact" transform="translate(0 ${(mH / 2 - 228).toFixed(1)})" style="cursor:pointer">
+      <rect x="${(-mW / 2 + 28).toFixed(1)}" y="-62" width="${mW - 56}" height="128" rx="22" fill="#223273" stroke="#6E89CC" stroke-width="3"/>
+      <text y="-20" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF" style="font-family:inherit">${factTextSvg}</text>
+      <g transform="translate(${(mW / 2 - 64).toFixed(1)} 38)">
+       <circle r="20" fill="#4B6BD6" stroke="#fff" stroke-width="2.5"/>
+       <g transform="scale(.78)">${speakerIconSvg('#FFFFFF')}</g>
+      </g>
+      <g transform="translate(0 44)">${dotsHtml}</g>
+     </g>
+     <!-- Kid Mic Section -->
+     <g transform="translate(0 ${(mH / 2 - 96).toFixed(1)})">
+      <g data-act="kidMic" transform="translate(${recBtnX} 0)" style="cursor:pointer">
+       <rect x="-74" y="-32" width="148" height="64" rx="32" fill="${isRec ? '#E03B3B' : '#E0537A'}" stroke="#FFFFFF" stroke-width="3.5" class="${isRec ? 'rec-pulse' : ''}"/>
+       <g transform="translate(-44 0) scale(.9)">${micIconSvg(isRec)}</g>
+       <text x="16" y="7" text-anchor="middle" font-size="18" font-weight="900" fill="#FFFFFF" style="font-family:inherit">${isRec ? 'STOP' : (hasKid ? 'REDO' : 'RECORD')}</text>
+      </g>
+      ${hasKid ? `
+       <g data-act="kidPlay" transform="translate(${playBtnX} 0)" style="cursor:pointer">
+        <rect x="-74" y="-32" width="148" height="64" rx="32" fill="#3FA34D" stroke="#FFE680" stroke-width="3.5"/>
+        <g transform="translate(-44 0) scale(.88)">${speakerIconSvg('#FFFFFF')}</g>
+        <text x="16" y="7" text-anchor="middle" font-size="18" font-weight="900" fill="#FFFFFF" style="font-family:inherit">MY VOICE</text>
+       </g>
+       <g data-act="kidClear" transform="translate(${(mW / 2 - 58).toFixed(1)} 0)" style="cursor:pointer">
+        <circle r="20" fill="#5A6699" stroke="#fff" stroke-width="2.5"/>
+        <path d="M-7 -7L7 7M7 -7L-7 7" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+       </g>
+      ` : ''}
+     </g>
+     ${noticeHtml}
+    </g>
+   </g>`;
+ }
+
+ function drawGrid(){
+  const v = ctx.view;
+  const stage = ctx.layers.stage;
+  stage.innerHTML = '';
+
+  const top = -v.cy;
+  const bot = v.H - v.cy;
+  const wide = v.W >= 820;
+  const showWords = showWordLabels();
+  const bookW = Math.min(v.W - 44, 920);
+  const bookH = Math.min(bot - top - 165, 690);
+  const bookY = top + 104 + bookH / 2;
+
+  ctx.G(stage, starsMarkup(makeStars(909, 28, -700, 700, -520, 520), 0));
+
+  /* Passport book frame */
+  ctx.G(
+   stage,
+   `<rect x="${-bookW / 2 - 12}" y="${-bookH / 2 + 6}" width="${bookW + 24}" height="${bookH + 12}" rx="30" fill="#090E29" opacity=".55"/>
+    <rect x="${-bookW / 2 - 8}" y="${-bookH / 2 - 8}" width="${bookW + 16}" height="${bookH + 16}" rx="28" fill="#2A3C82" stroke="#FFCF33" stroke-width="5"/>
+    <rect x="${-bookW / 2}" y="${-bookH / 2}" width="${bookW}" height="${bookH}" rx="22" fill="url(#sePassportBg)"/>`,
+   0,
+   bookY
+  );
+
+  /* Header counter pill */
+  const foundN = foundStickerCount();
+  ctx.G(
+   stage,
+   `<rect x="-132" y="-26" width="264" height="52" rx="26" fill="#182357" stroke="#FFCF33" stroke-width="4"/>
+    <g transform="translate(-94 0)">${STAR_SHAPE(14, '#FFCF33')}</g>
+    <text x="-18" y="9" text-anchor="middle" font-size="25" font-weight="900" fill="#FFF8DC" style="font-family:inherit">${foundN} / ${PLANET_IDS.length}</text>
+    <line x1="38" y1="-15" x2="38" y2="15" stroke="#5D74BF" stroke-width="2.5"/>
+    <text x="86" y="8" text-anchor="middle" font-size="18" font-weight="800" fill="#6BE675" style="font-family:inherit">★ ${state.missionsDone || 0}</text>`,
+   0,
+   top + 48
+  );
+
+  /* Grid of all 9 Solar System worlds + My Planet card (10 total) */
+  const cards = PLANET_IDS.concat(['custom']);
+  const cols = wide ? 5 : 2;
+  const rows = Math.ceil(cards.length / cols);
+  const padX = 26;
+  const padY = 24;
+  const gapX = wide ? 16 : 14;
+  const gapY = wide ? 18 : 12;
+  const cellW = (bookW - padX * 2 - gapX * (cols - 1)) / cols;
+  const cellH = (bookH - padY * 2 - gapY * (rows - 1)) / rows;
+  const slotH = Math.min(wide ? 198 : 112, cellH);
+  const totalGridH = rows * slotH + (rows - 1) * gapY;
+
+  cards.forEach((cid, i) => {
+   const r = Math.floor(i / cols);
+   const c = i % cols;
+   const x = -bookW / 2 + padX + cellW / 2 + c * (cellW + gapX);
+   const y = bookY - totalGridH / 2 + slotH / 2 + r * (slotH + gapY);
+   const isCustom = cid === 'custom';
+   const unlocked = isCustom
+    ? (Playroom.progress ? Playroom.progress.hasTreasure('space:custom') : !!state.customEdited)
+    : !!state.stickers[cid];
+   const w = WORLDS[cid];
+   const hasKid = Playroom.audio && Playroom.audio.hasClip && Playroom.audio.hasClip('kid:space:' + cid);
+   const artR = Math.min(cellW, slotH) * (showWords ? 0.28 : 0.34);
+   const artY = showWords ? -slotH * 0.1 : 0;
+   const rawArt = isCustom
+    ? renderCustomPlanet(state.custom, artR * .92, 'seIconBuildClip', true, .62)
+    : planetMiniSvg(cid, artR);
+   const artHtml = unlocked ? rawArt : `<g opacity=".24">${rawArt}</g>`;
+   const orderTag = (!isCustom && w && w.order)
+    ? `<g transform="translate(${(-cellW / 2 + 18).toFixed(1)} ${(-slotH / 2 + 18).toFixed(1)})">
+        <circle r="12" fill="${unlocked ? '#FFCF33' : '#405299'}"/>
+        <text y="4.5" text-anchor="middle" font-size="12.5" font-weight="900" fill="${unlocked ? '#182357' : '#A9B8E8'}" style="font-family:inherit">${w.order}</text>
+       </g>`
+    : '';
+   const micBadge = unlocked && hasKid
+    ? `<g transform="translate(${(cellW / 2 - 18).toFixed(1)} ${(-slotH / 2 + 18).toFixed(1)})">
+        <circle r="13" fill="#3FA34D" stroke="#fff" stroke-width="2"/>
+        <g transform="scale(.48)">${micIconSvg(false)}</g>
+       </g>`
+    : (unlocked
+       ? `<g transform="translate(${(cellW / 2 - 18).toFixed(1)} ${(-slotH / 2 + 18).toFixed(1)})">${STAR_SHAPE(10, '#FFCF33')}</g>`
+       : '');
+   const labelHtml = showWords && w
+    ? `<text y="${(slotH / 2 - 14).toFixed(1)}" text-anchor="middle" font-size="${wide ? 15 : 13.5}" font-weight="800" fill="${unlocked ? '#FFF8DC' : '#7C8EC4'}" style="font-family:inherit">${escapeXml(w.name)}</text>`
+    : '';
+
+   ctx.G(
+    stage,
+    `<g data-act="card" data-id="${cid}" style="cursor:pointer">
+     <rect x="${(-cellW / 2).toFixed(1)}" y="${(-slotH / 2).toFixed(1)}" width="${cellW.toFixed(1)}" height="${slotH.toFixed(1)}" rx="18" fill="${unlocked ? '#25367A' : '#18224D'}" stroke="${unlocked ? '#FFCF33' : '#495E9E'}" stroke-width="${unlocked ? 3.5 : 2.5}"${unlocked ? '' : ' stroke-dasharray="7 6"'}/>
+     <g transform="translate(0 ${artY.toFixed(1)})">${artHtml}</g>
+     ${orderTag}
+     ${micBadge}
+     ${labelHtml}
+    </g>`,
+    x,
+    y
+   );
+  });
+
+  /* Back button at bottom center */
+  const by = bot - 48;
+  ctx.G(
+   stage,
+   `<g data-act="back" transform="translate(0 ${by})" style="cursor:pointer">
+    <rect x="-86" y="-32" width="172" height="64" rx="32" fill="#FFFFFF" stroke="#FFCF33" stroke-width="5"/>
+    <path d="M-28 0H26M-10 -14L-28 0L-10 14" fill="none" stroke="#1D2B64" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+   </g>`
+  );
+
+  modalLayer = ctx.G(stage, '');
+  if(detailWorldId) renderDetailModal();
+ }
+
+ drawGrid();
+ ctx.say('passport');
+
+ ctx.setScreen({
+  say: 'passport',
+  down(p, id, target){
+   const actEl = getAct(target);
+   const act = actEl && actEl.getAttribute('data-act');
+   if(act === 'closeDetail'){
+    sound.pop();
+    closeDetail();
+    return;
+   }
+   if(act === 'nextFact' && detailWorldId){
+    const w = WORLDS[detailWorldId];
+    if(!w) return;
+    const cur = (state.factIdx && state.factIdx[detailWorldId]) || 0;
+    const next = (cur + 1) % w.facts.length;
+    state.factIdx = state.factIdx || {};
+    state.factIdx[detailWorldId] = next;
+    saveState(state);
+    sound.pop();
+    renderDetailModal();
+    speakLine(w.facts[next]);
+    return;
+   }
+   if(act === 'kidMic' && detailWorldId){
+    const kidKey = 'kid:space:' + detailWorldId;
+    const recState = Playroom.audio && Playroom.audio.isKidRecording ? Playroom.audio.isKidRecording() : { active: false };
+    if(recState.active && recState.key === kidKey){
+     Playroom.audio.stopKidRecord(false);
+     return;
+    }
+    micMessage = '';
+    Playroom.audio.startKidRecord(kidKey, {
+     maxMs: 10000,
+     onStop: (saved) => {
+      if(!ctx || mode !== 'passport') return;
+      if(saved){
+       sound.yay();
+       ctx.burst(0, 0, ['#FFCF33', '#6BE675', '#FF79B0', '#fff'], 14);
+       micMessage = 'Saved! Playing your voice!';
+       renderDetailModal();
+       Playroom.audio.playClip(kidKey, true);
+      }else{
+       renderDetailModal();
+      }
+     },
+     onError: (reason) => {
+      if(!ctx || mode !== 'passport') return;
+      micMessage = reason === 'permission'
+       ? 'Allow the microphone in Settings to record your voice.'
+       : 'Recording needs HTTPS on this device.';
+      renderDetailModal();
+     }
+    }).then(started => {
+     if(started && ctx && mode === 'passport'){
+      micMessage = 'Listening... tap Stop when done!';
+      renderDetailModal();
+     }
+    });
+    return;
+   }
+   if(act === 'kidPlay' && detailWorldId){
+    const kidKey = 'kid:space:' + detailWorldId;
+    if(Playroom.audio && Playroom.audio.playClip){
+     Playroom.audio.playClip(kidKey, true);
+     ctx.burst(84, 180, ['#FFCF33', '#6BE675', '#fff'], 8);
+    }
+    return;
+   }
+   if(act === 'kidClear' && detailWorldId){
+    const kidKey = 'kid:space:' + detailWorldId;
+    if(Playroom.audio && Playroom.audio.deleteClip){
+     Playroom.audio.deleteClip(kidKey);
+    }
+    sound.plop();
+    micMessage = '';
+    renderDetailModal();
+    return;
+   }
+   if(act === 'back'){
+    if(Playroom.audio && Playroom.audio.stopKidRecord) Playroom.audio.stopKidRecord(true);
+    sound.pop();
+    if(returnTo === 'map') goMap();
+    else goMap();
+    return;
+   }
+   if(act === 'card'){
+    const cid = actEl.getAttribute('data-id');
+    const isCustom = cid === 'custom';
+    const unlocked = isCustom
+     ? (Playroom.progress ? Playroom.progress.hasTreasure('space:custom') : !!state.customEdited)
+     : !!state.stickers[cid];
+    const w = WORLDS[cid];
+    if(!unlocked){
+     sound.plop();
+     speakLine(isCustom
+      ? 'Build your silly planet and tap Land Rocket!'
+      : `Fly your rocket to ${w ? w.spoken : cid} to stamp your passport!`);
+     return;
+    }
+    sound.ding();
+    detailWorldId = cid;
+    micMessage = '';
+    renderDetailModal();
+    const kidKey = 'kid:space:' + cid;
+    if(Playroom.audio && Playroom.audio.hasClip && Playroom.audio.hasClip(kidKey)){
+     Playroom.audio.playClip(kidKey, true);
+    }else if(w && w.facts){
+     const fi = (state.factIdx && state.factIdx[cid]) || 0;
+     speakLine(w.facts[fi % w.facts.length]);
+    }
+   }
+  },
+  layout: drawGrid,
+  hint: () => null
+ });
+ ctx.idle();
+}
+
 function enterScene(id){
  switch(id){
+  case 'mercury': enterMercury(); break;
+  case 'venus': enterVenus(); break;
+  case 'earth': enterEarth(); break;
   case 'moon': enterMoon(); break;
   case 'mars': enterMars(); break;
   case 'jupiter': enterJupiter(); break;
   case 'saturn': enterSaturn(); break;
+  case 'uranus': enterUranus(); break;
   case 'neptune': enterNeptune(); break;
-  case 'earth': enterEarth(); break;
   case 'builder': enterBuilder(); break;
+  case 'custom': enterCustomSurface(); break;
+  case 'passport': enterPassport('map'); break;
   default: goMap();
  }
 }
@@ -2242,46 +3267,26 @@ function mount(c){
  ctx = c;
  state = loadState();
  sound = sfx();
+ missionProgress = {};
+ missionDoneInScene = false;
  ctx.setDefs(GAME_DEFS);
  goMap();
 }
 
 function unmount(){
  stopLoop();
+ if(Playroom.audio && Playroom.audio.stopKidRecord) Playroom.audio.stopKidRecord(true);
  if(stickerAnim && stickerAnim.remove){
   stickerAnim.remove();
   stickerAnim = null;
  }
  sceneBadge = null;
+ sceneBanner = null;
+ missionPillNode = null;
  ctx = null;
  state = null;
  sound = null;
 }
-
-/* Read-only art helpers for the Home Treasure Box */
-Playroom.spaceArt = {
- defs: `
-<linearGradient id="seRainbow" x1="0" y1="0" x2="1" y2="0">
- <stop offset="0%" stop-color="#FF5E7E"/>
- <stop offset="25%" stop-color="#FFB84D"/>
- <stop offset="50%" stop-color="#FFE761"/>
- <stop offset="75%" stop-color="#5CE1A8"/>
- <stop offset="100%" stop-color="#69B4FF"/>
-</linearGradient>
-<linearGradient id="seSaturnGrad" x1="0" y1="0" x2="0" y2="1">
- <stop offset="0%" stop-color="#EBD196"/>
- <stop offset="45%" stop-color="#F8E7B9"/>
- <stop offset="100%" stop-color="#D1AB63"/>
-</linearGradient>
-<clipPath id="seTreasureBuildClip"><circle cx="0" cy="0" r="64"/></clipPath>`,
- planetSvg: (id, r = 46) => planetMiniSvg(id, r),
- customPlanetSvg: (r = 64) => {
-  const saved = loadState();
-  const s = r / 64;
-  return `<g transform="scale(${s.toFixed(4)})">${renderCustomPlanet(saved.custom, 64, 'seTreasureBuildClip', true, 1)}</g>`;
- },
- planets: PLANET_IDS
-};
 
 Playroom.register({
  id: 'space-explorer',
