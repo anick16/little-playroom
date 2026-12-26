@@ -4,19 +4,19 @@ A cozy, ad-free collection of mini-games for young kids (ages 2–5) — no acco
 
 ## Play Online
 
-**[https://anick16.github.io/little-playroom/](https://anick16.github.io/little-playroom/)**
+**[https://littleplayroom.app/](https://littleplayroom.app/)**
 
 ### Add to Home Screen
 
 Installing it on your home screen gives you a full-screen app icon that works offline without browser bars.
 
 - **iPad / iPhone (Safari):**
-  1. Open [https://anick16.github.io/little-playroom/](https://anick16.github.io/little-playroom/) in **Safari**.
+  1. Open [https://littleplayroom.app/](https://littleplayroom.app/) in **Safari**.
   2. Tap the **Share** button (the square with an arrow pointing up).
   3. Scroll down and tap **Add to Home Screen**.
   4. Tap **Add**.
 - **Android (Chrome):**
-  1. Open [https://anick16.github.io/little-playroom/](https://anick16.github.io/little-playroom/) in **Chrome**.
+  1. Open [https://littleplayroom.app/](https://littleplayroom.app/) in **Chrome**.
   2. Tap the **three-dot menu (`⋮`)** in the corner.
   3. Tap **Add to Home screen** (or **Install app**).
 
@@ -71,6 +71,7 @@ Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`, `bh-state-v1`) are aut
 ├── sw.js                         # Network-first (1.5s timeout) service worker for offline play
 ├── icon.png                      # App icon
 ├── LICENSE                       # MIT License
+├── AGENTS.md                     # Guidelines for AI coding tools adding or editing games
 ├── ADDING_GAMES.md               # Game API, shared progress & multi-file guide
 ├── shared/
 │   ├── styles.css                # Shared HUD, animations & Grown-ups panel styles
