@@ -397,6 +397,7 @@ function mount(gameCtx){
     }
 
     petG.innerHTML = drawDressedPet(true);
+    if(Playroom.progress && pet && pet.char) Playroom.progress.unlock('dress:' + pet.char.id);
     later(() => {
      say('yay');
      snd.yay();

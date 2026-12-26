@@ -52,6 +52,7 @@ function freshState(){
  return {
   pilot: 'bunny',
   stickers: { moon: false, mars: false, jupiter: false, saturn: false, neptune: false, earth: false },
+  customEdited: false,
   custom: {
    color: DEFAULT_CUSTOM.color,
    pattern: DEFAULT_CUSTOM.pattern,
@@ -68,6 +69,7 @@ function loadState(){
   if(!raw) return base;
   const parsed = JSON.parse(raw);
   if(parsed && (parsed.pilot === 'bunny' || parsed.pilot === 'frog')) base.pilot = parsed.pilot;
+  if(parsed && parsed.customEdited) base.customEdited = true;
   if(parsed && parsed.stickers && typeof parsed.stickers === 'object'){
    for(const id of PLANET_IDS){
     if(parsed.stickers[id]) base.stickers[id] = true;
@@ -510,6 +512,7 @@ let prevT = 0;
 let mode = 'map';
 let sceneToken = 0;
 let stickerAnim = null;
+let sceneBadge = null;
 
 function stopLoop(){
  if(rafId){
@@ -562,20 +565,21 @@ function renderBackRocket(layer, v){
 }
 
 /* Shared earned sticker pill in bottom-right of planet scenes */
-function renderSceneStickerBadge(layer, v, planetId){
+function stickerBadgeInnerHtml(planetId){
  const earned = !!state.stickers[planetId];
+ return `<g data-act="stickerInfo" style="cursor:pointer">
+  <circle r="40" fill="#1C2858" fill-opacity=".75" stroke="${earned ? '#FFCF33' : '#7E95CC'}" stroke-width="4" stroke-dasharray="${earned ? '' : '7 7'}"/>
+  <g opacity="${earned ? 1 : .28}">${planetMiniSvg(planetId, 26)}</g>
+  ${earned ? `<g transform="translate(26 -26)">${STAR_SHAPE(15, '#FFCF33')}</g>` : ''}
+ </g>`;
+}
+
+function renderSceneStickerBadge(layer, v, planetId){
  const x = v.W / 2 - 72;
  const y = v.H - v.cy - 72;
- return ctx.G(
-  layer,
-  `<g data-act="stickerInfo" style="cursor:pointer">
-   <circle r="40" fill="#1C2858" fill-opacity=".75" stroke="${earned ? '#FFCF33' : '#7E95CC'}" stroke-width="4" stroke-dasharray="${earned ? '' : '7 7'}"/>
-   <g opacity="${earned ? 1 : .28}">${planetMiniSvg(planetId, 26)}</g>
-   ${earned ? `<g transform="translate(26 -26)">${STAR_SHAPE(15, '#FFCF33')}</g>` : ''}
-  </g>`,
-  x,
-  y
- );
+ const g = ctx.G(layer, stickerBadgeInnerHtml(planetId), x, y);
+ sceneBadge = { node: g, planetId };
+ return g;
 }
 
 function awardSticker(planetId, onAfter){
@@ -583,6 +587,7 @@ function awardSticker(planetId, onAfter){
  if(state.stickers[planetId]) return;
  state.stickers[planetId] = true;
  saveState(state);
+ if(Playroom.progress) Playroom.progress.unlock('space:' + planetId);
  sound.yay();
  ctx.say('sticker');
  const v = ctx.view;
@@ -610,11 +615,14 @@ function awardSticker(planetId, onAfter){
    ctx.fly(pop, v.W / 2 - 72, v.H - v.cy - 72, .38, 460, () => {
     pop.remove();
     stickerAnim = null;
+    if(sceneBadge && sceneBadge.planetId === planetId && sceneBadge.node && sceneBadge.node.isConnected){
+     sceneBadge.node.innerHTML = `<g class="pop">${stickerBadgeInnerHtml(planetId)}</g>`;
+     ctx.burst(v.W / 2 - 72, v.H - v.cy - 72, ['#FFCF33', '#fff'], 6);
+    }
     if(onAfter) onAfter();
    });
   }, 1100);
  });
- if(onAfter && !ctx) onAfter();
 }
 
 function getAct(target){
@@ -636,6 +644,7 @@ function goMap(){
  ctx.layers.stage.innerHTML = '';
  ctx.drawPips(null, 0);
  mode = 'map';
+ sceneBadge = null;
  ctx.setNav('dashboard', ctx.goDashboard);
  setSpaceBackdrop();
 
@@ -2142,7 +2151,9 @@ function enterBuilder(){
      { type: ctx.pick(ALIEN_TYPES), x: ctx.rnd(-70, -15), y: ctx.rnd(-65, 20) },
      { type: ctx.pick(ALIEN_TYPES), x: ctx.rnd(15, 75), y: ctx.rnd(-75, 25) }
     ];
+    state.customEdited = true;
     saveState(state);
+    if(Playroom.progress) Playroom.progress.unlock('space:custom');
     sound.yay();
     ctx.burst(0, planetY, ['#FFCF33', '#FF79B0', '#6BE675', '#6EC4FF'], 16);
     drawPlanet();
@@ -2151,7 +2162,9 @@ function enterBuilder(){
    }
    if(act === 'clearAliens'){
     state.custom.aliens = [];
+    state.customEdited = true;
     saveState(state);
+    if(Playroom.progress) Playroom.progress.unlock('space:custom');
     sound.plop();
     drawPlanet();
     drawUi(ctx.view);
@@ -2176,7 +2189,9 @@ function enterBuilder(){
      ctx.say('alien');
      ctx.burst(a.x, planetY + a.y, ['#FFE047', '#6BE675', '#fff'], 9);
     }
+    state.customEdited = true;
     saveState(state);
+    if(Playroom.progress) Playroom.progress.unlock('space:custom');
     drawPlanet();
     drawUi(ctx.view);
     return;
@@ -2197,7 +2212,9 @@ function enterBuilder(){
   up(){
    if(dragAlienIdx >= 0){
     dragAlienIdx = -1;
+    state.customEdited = true;
     saveState(state);
+    if(Playroom.progress) Playroom.progress.unlock('space:custom');
    }
   },
   layout: draw,
@@ -2235,10 +2252,36 @@ function unmount(){
   stickerAnim.remove();
   stickerAnim = null;
  }
+ sceneBadge = null;
  ctx = null;
  state = null;
  sound = null;
 }
+
+/* Read-only art helpers for the Home Treasure Box */
+Playroom.spaceArt = {
+ defs: `
+<linearGradient id="seRainbow" x1="0" y1="0" x2="1" y2="0">
+ <stop offset="0%" stop-color="#FF5E7E"/>
+ <stop offset="25%" stop-color="#FFB84D"/>
+ <stop offset="50%" stop-color="#FFE761"/>
+ <stop offset="75%" stop-color="#5CE1A8"/>
+ <stop offset="100%" stop-color="#69B4FF"/>
+</linearGradient>
+<linearGradient id="seSaturnGrad" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0%" stop-color="#EBD196"/>
+ <stop offset="45%" stop-color="#F8E7B9"/>
+ <stop offset="100%" stop-color="#D1AB63"/>
+</linearGradient>
+<clipPath id="seTreasureBuildClip"><circle cx="0" cy="0" r="64"/></clipPath>`,
+ planetSvg: (id, r = 46) => planetMiniSvg(id, r),
+ customPlanetSvg: (r = 64) => {
+  const saved = loadState();
+  const s = r / 64;
+  return `<g transform="scale(${s.toFixed(4)})">${renderCustomPlanet(saved.custom, 64, 'seTreasureBuildClip', true, 1)}</g>`;
+ },
+ planets: PLANET_IDS
+};
 
 Playroom.register({
  id: 'space-explorer',

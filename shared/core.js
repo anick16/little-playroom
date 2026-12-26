@@ -432,9 +432,15 @@ function boot(){
   let t = e.target;
   while(t && t !== svg && !t.btn) t = t.parentNode;
   if(t && t.btn){
-   Playroom.audio.snd.pop();
    const f = t.btn;
-   t.btn = null;
+   if(t.btnRepeat){
+    const now = performance.now();
+    if(t._btnAt && now - t._btnAt < (t.btnDebounce || 180)) return;
+    t._btnAt = now;
+   }else{
+    t.btn = null;
+   }
+   Playroom.audio.snd.pop();
    f();
    return;
   }
@@ -517,6 +523,7 @@ Object.assign(Playroom, {
  register,
  openDashboard,
  openGame,
+ getActiveGameId: () => activeGame ? (activeGame.id || (activeGame === Playroom.dashboard ? 'dashboard' : null)) : null,
  boot
 });
 })();

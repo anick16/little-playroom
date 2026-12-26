@@ -3,13 +3,30 @@
 
 const Playroom = window.Playroom = window.Playroom || {};
 
-const HUB_LINES = {
- home: 'What do you want to play?'
-};
-
-if(Playroom.audio){
- Playroom.audio.registerGroup('hub', 'Playroom Home', 'hub:', HUB_LINES);
+function buildHubLines(){
+ const spoken = Playroom.progress ? Playroom.progress.getSpokenName() : '';
+ return {
+  home: spoken ? `Hi ${spoken}! What do you want to play?` : 'What do you want to play?',
+  treasures: spoken ? `Look at ${spoken}\u2019s treasures!` : 'Look at all your treasures!',
+  locked_space: 'Fly the rocket in Space Explorer to find this sticker!',
+  locked_ocean: 'Dive in Ocean Dive to meet this sea friend!',
+  locked_stars: 'Play games to win more shiny stars!',
+  star_chef: 'Yum! A super chef star!',
+  star_dress: 'Fabulous! A dress-up star!',
+  star_pet: 'All clean! A happy pet heart!',
+  star_house: 'Hooray! Little House wish stars!'
+ };
 }
+
+function refreshLines(){
+ const lines = buildHubLines();
+ if(Playroom.audio){
+  Playroom.audio.registerGroup('hub', 'Playroom Home', 'hub:', lines);
+ }
+ return lines;
+}
+
+refreshLines();
 
 const SHARED_DEFS = `
 <pattern id="playroomDots" width="84" height="84" patternUnits="userSpaceOnUse">
@@ -20,25 +37,219 @@ const SHARED_DEFS = `
  <circle cx="22" cy="64" r="3.5" fill="#FBE0E6"/>
 </pattern>`;
 
+function mergedSharedDefs(){
+ let html = SHARED_DEFS;
+ if(Playroom.spaceArt && Playroom.spaceArt.defs) html += Playroom.spaceArt.defs;
+ if(Playroom.oceanArt && Playroom.oceanArt.defs) html += Playroom.oceanArt.defs;
+ return html;
+}
+
 function roundedCardPath(w, h, r){
  const x = -w / 2;
  const y = -h / 2;
  return `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}z`;
 }
 
+function starPath(r = 12, fill = '#FFCF33', stroke = ''){
+ let d = '';
+ for(let i = 0; i < 10; i++){
+  const a = -Math.PI / 2 + i * Math.PI / 5;
+  const rad = i % 2 === 0 ? r : r * 0.46;
+  d += (i === 0 ? 'M' : 'L') + (Math.cos(a) * rad).toFixed(1) + ' ' + (Math.sin(a) * rad).toFixed(1);
+ }
+ return `<path d="${d}Z" fill="${fill}"${stroke ? ` stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round"` : ''}/>`;
+}
+
+function escapeXml(str){
+ return String(str || '').replace(/[<>&'"]/g, c => ({
+  '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;'
+ }[c]));
+}
+
+function treasureChestSvg(count, displayName, showLabels){
+ const labelText = displayName && showLabels ? `${displayName}'S TREASURES` : '';
+ const labelW = labelText ? Math.max(150, Math.min(250, labelText.length * 10.6 + 26)) : 0;
+ const labelFs = labelText.length > 18 ? 14 : labelText.length > 14 ? 15.5 : 17;
+ const pillHtml = labelText
+  ? `<g transform="translate(0 46)">
+      <rect x="${(-labelW / 2).toFixed(1)}" y="-14" width="${labelW.toFixed(1)}" height="28" rx="14" fill="#34508F" stroke="#FFCF33" stroke-width="3"/>
+      <text y="5" text-anchor="middle" font-size="${labelFs}" font-weight="800" fill="#FFF8DC" style="font-family:inherit">${escapeXml(labelText)}</text>
+     </g>`
+  : '';
+ const countBadge = count > 0
+  ? `<g transform="translate(52 -46)">
+      <circle r="19" fill="#FFCF33" stroke="#fff" stroke-width="3.5"/>
+      <text y="6" text-anchor="middle" font-size="16" font-weight="800" fill="#34508F" style="font-family:inherit">${count}</text>
+     </g>`
+  : '';
+
+ return `
+  <ellipse cx="0" cy="30" rx="58" ry="12" fill="#2A6B5E" opacity=".28"/>
+  <!-- Soft sparkle gems peeking around chest -->
+  <g transform="translate(-44 -34) scale(.85)">${starPath(12, '#FFE875')}</g>
+  <g transform="translate(30 -52) scale(.72)">${starPath(11, '#FF8FB8')}</g>
+  <!-- Open lid shadow & curved top -->
+  <path d="M-48 -24Q-48 -56 0 -56T48 -24Z" fill="#C93B4E" stroke="#7A1D2B" stroke-width="4"/>
+  <path d="M-38 -24Q-38 -48 0 -48T38 -24Z" fill="#E35365" opacity=".75"/>
+  <!-- Chest body -->
+  <rect x="-50" y="-26" width="100" height="58" rx="12" fill="#B52E42" stroke="#7A1D2B" stroke-width="4"/>
+  <rect x="-50" y="-26" width="100" height="14" rx="6" fill="#D94558"/>
+  <!-- Gold straps -->
+  <rect x="-32" y="-51" width="11" height="82" rx="3" fill="#FFCF33" stroke="#C98A00" stroke-width="2.5"/>
+  <rect x="21" y="-51" width="11" height="82" rx="3" fill="#FFCF33" stroke="#C98A00" stroke-width="2.5"/>
+  <!-- Center gold band & clasp -->
+  <rect x="-52" y="-29" width="104" height="10" rx="4" fill="#FFD95E" stroke="#C98A00" stroke-width="2.5"/>
+  <rect x="-14" y="-34" width="28" height="28" rx="7" fill="#FFCF33" stroke="#C98A00" stroke-width="3"/>
+  <circle cx="0" cy="-22" r="4.5" fill="#7A1D2B"/>
+  <path d="M-2 -19h4l1 8h-6z" fill="#7A1D2B"/>
+  <!-- Shine highlight -->
+  <ellipse cx="-24" cy="-40" rx="11" ry="4" fill="#fff" opacity=".45" transform="rotate(-18 -24 -40)"/>
+  ${countBadge}
+  ${pillHtml}`;
+}
+
+function newRibbonSvg(showLabels){
+ if(!showLabels){
+  return `<g transform="translate(0 -4)">
+   <circle r="24" fill="#FF5E5B" stroke="#fff" stroke-width="4"/>
+   ${starPath(13, '#FFE875')}
+  </g>`;
+ }
+ return `<g transform="rotate(11)">
+  <rect x="-38" y="-16" width="76" height="32" rx="16" fill="#FF5E5B" stroke="#fff" stroke-width="4"/>
+  <text y="6" text-anchor="middle" font-size="18" font-weight="900" fill="#fff" style="font-family:inherit;letter-spacing:.6px">NEW!</text>
+ </g>`;
+}
+
+/* ===== Treasure Box Categories & Item Definitions ===== */
+const SPACE_ITEMS = [
+ { id: 'moon', key: 'space:moon', label: 'MOON', say: 'space-explorer:moon' },
+ { id: 'mars', key: 'space:mars', label: 'MARS', say: 'space-explorer:mars' },
+ { id: 'jupiter', key: 'space:jupiter', label: 'JUPITER', say: 'space-explorer:jupiter' },
+ { id: 'saturn', key: 'space:saturn', label: 'SATURN', say: 'space-explorer:saturn' },
+ { id: 'neptune', key: 'space:neptune', label: 'NEPTUNE', say: 'space-explorer:neptune' },
+ { id: 'earth', key: 'space:earth', label: 'EARTH', say: 'space-explorer:earth' },
+ { id: 'custom', key: 'space:custom', label: 'MY PLANET', say: 'space-explorer:builder', isCustom: true }
+];
+
+const OCEAN_ITEMS = [
+ { id: 'clownfish', key: 'ocean:clownfish', label: 'CLOWNFISH' },
+ { id: 'seahorse', key: 'ocean:seahorse', label: 'SEAHORSE' },
+ { id: 'turtle', key: 'ocean:turtle', label: 'SEA TURTLE' },
+ { id: 'dolphin', key: 'ocean:dolphin', label: 'DOLPHIN' },
+ { id: 'jellyfish', key: 'ocean:jellyfish', label: 'JELLYFISH' },
+ { id: 'whale', key: 'ocean:whale', label: 'BLUE WHALE', isPhoto: true },
+ { id: 'octopus', key: 'ocean:octopus', label: 'OCTOPUS' },
+ { id: 'squid', key: 'ocean:squid', label: 'SQUID' },
+ { id: 'manta', key: 'ocean:manta', label: 'MANTA RAY' },
+ { id: 'anglerfish', key: 'ocean:anglerfish', label: 'ANGLERFISH' },
+ { id: 'glowfish', key: 'ocean:glowfish', label: 'LANTERNFISH' },
+ { id: 'dumbo', key: 'ocean:dumbo', label: 'DUMBO OCTO' },
+ { id: 'golden_seahorse', key: 'ocean:golden_seahorse', label: 'GOLD HORSE', rare: true },
+ { id: 'bottle', key: 'ocean:bottle', label: 'BOTTLE', rare: true }
+];
+
+const STAR_ITEMS = [
+ { id: 'pizza', key: 'kitchen:pizza', label: 'PIZZA', group: 'chef', say: 'hub:star_chef', bg: '#FFD9CF' },
+ { id: 'pancake', key: 'kitchen:pancake', label: 'PANCAKES', group: 'chef', say: 'hub:star_chef', bg: '#FFEBB8' },
+ { id: 'cupcake', key: 'kitchen:cupcake', label: 'CUPCAKE', group: 'chef', say: 'hub:star_chef', bg: '#CFF0E4' },
+ { id: 'dress_bear', key: 'dress:bear', label: 'BEAR', group: 'dress', charId: 'bear', say: 'hub:star_dress', bg: '#F2E0FA' },
+ { id: 'dress_bunny', key: 'dress:bunny', label: 'BUNNY', group: 'dress', charId: 'bunny', say: 'hub:star_dress', bg: '#F2E0FA' },
+ { id: 'dress_frog', key: 'dress:frog', label: 'FROG', group: 'dress', charId: 'frog', say: 'hub:star_dress', bg: '#F2E0FA' },
+ { id: 'pet_bear', key: 'pet:bear', label: 'BEAR', group: 'pet', charId: 'bear', say: 'hub:star_pet', bg: '#D9F2EC' },
+ { id: 'pet_bunny', key: 'pet:bunny', label: 'BUNNY', group: 'pet', charId: 'bunny', say: 'hub:star_pet', bg: '#D9F2EC' },
+ { id: 'pet_frog', key: 'pet:frog', label: 'FROG', group: 'pet', charId: 'frog', say: 'hub:star_pet', bg: '#D9F2EC' },
+ { id: 'house_stars', key: 'house:stars', label: 'HOUSE', group: 'house', say: 'hub:star_house', bg: '#CDEBFA' }
+];
+
+function miniDishSvg(id){
+ if(id === 'pizza'){
+  return `<circle r="34" fill="#EBCB92" stroke="#C98A32" stroke-width="3"/><circle r="27" fill="#E5573B"/><circle r="22" fill="#FFD65C" opacity=".9"/>` +
+   `<circle cx="-9" cy="-6" r="5" fill="#C93B2B"/><circle cx="10" cy="-4" r="5" fill="#C93B2B"/><circle cx="0" cy="10" r="5" fill="#C93B2B"/>`;
+ }
+ if(id === 'pancake'){
+  return `<ellipse cy="14" rx="30" ry="12" fill="#D98F3F"/><ellipse cy="6" rx="30" ry="12" fill="#E6A552"/><ellipse cy="-3" rx="30" ry="12" fill="#F4CF8A"/>` +
+   `<ellipse cy="-5" rx="22" ry="8" fill="#B4601B"/><rect x="-7" y="-12" width="14" height="9" rx="2" fill="#FFE875"/>`;
+ }
+ return `<path d="M-20 4h40l-6 26h-28z" fill="#F092B2" stroke="#C95A7E" stroke-width="2.5"/>` +
+  `<path d="M-24 4Q-24 -22 0 -22T24 4Z" fill="#FFF0F5" stroke="#E0A5BC" stroke-width="2.5"/>` +
+  `<circle cy="-24" r="7" fill="#D81F3F"/>`;
+}
+
+function miniHouseSvg(){
+ return `<path d="M-24 -2H24V28H-24z" fill="#FFE6A3" stroke="#C99844" stroke-width="2.5"/>` +
+  `<path d="M0 -28L32 -2H-32z" fill="#E5533D" stroke="#A62E1D" stroke-width="2.5" stroke-linejoin="round"/>` +
+  `<path d="M-7 28V12Q-7 5 0 5T7 12V28z" fill="#5C76C9"/>` +
+  `<rect x="-18" y="6" width="8" height="8" rx="2" fill="#8ED6F7"/>` +
+  `<rect x="10" y="6" width="8" height="8" rx="2" fill="#8ED6F7"/>`;
+}
+
+function miniHeartSvg(r = 16){
+ return `<path d="M0 ${r}Q${-r * 1.4} ${r * .05} ${-r} ${-r * .55} ${-r * .55} ${-r * 1.1} 0 ${-r * .38} ${r * .55} ${-r * 1.1} ${r} ${-r * .55} ${r * 1.4} ${r * .05} 0 ${r}z" fill="#F0507E" stroke="#C42F5C" stroke-width="2"/>`;
+}
+
+function tabIconSvg(tabId){
+ if(tabId === 'space'){
+  return `<g transform="scale(.56) rotate(22)">
+   <path d="M-12 18L-24 34L-8 28zM12 18L24 34L8 28z" fill="#E5432D"/>
+   <path d="M0 -34Q18 -14 14 22H-14Q-18 -14 0 -34z" fill="#F5F8FC" stroke="#34508F" stroke-width="4"/>
+   <path d="M0 -34Q11 -20 12 -6H-12Q-11 -20 0 -34z" fill="#E5432D"/>
+   <circle cy="2" r="8" fill="#58B6F0" stroke="#FFCF33" stroke-width="3"/>
+  </g>`;
+ }
+ if(tabId === 'ocean'){
+  if(Playroom.oceanArt && Playroom.oceanArt.creatureSvg){
+   return `<g transform="scale(.48)">${Playroom.oceanArt.creatureSvg('octopus', { glow: false })}</g>`;
+  }
+  return `<circle r="16" fill="#1E9AD6"/>`;
+ }
+ return starPath(20, '#FFCF33', '#D99B16');
+}
+
+function countTab(tabId, progress){
+ if(tabId === 'space'){
+  return [SPACE_ITEMS.filter(it => progress.hasTreasure(it.key)).length, SPACE_ITEMS.length];
+ }
+ if(tabId === 'ocean'){
+  return [OCEAN_ITEMS.filter(it => progress.hasTreasure(it.key)).length, OCEAN_ITEMS.length];
+ }
+ return [STAR_ITEMS.filter(it => progress.hasTreasure(it.key)).length, STAR_ITEMS.length];
+}
+
+function totalUnlocked(progress){
+ const [s] = countTab('space', progress);
+ const [o] = countTab('ocean', progress);
+ const [t] = countTab('stars', progress);
+ return s + o + t;
+}
+
 function mount(ctx){
  const { layers, setScreen, setBackdrop, setNav, say, openGame, idle } = ctx;
  const { G } = Playroom;
  const chars = Playroom.characters.list;
+ const progress = Playroom.progress;
 
  let cardNodes = [];
+ let chestNode = null;
+ let viewMode = 'home'; // 'home' | 'treasure'
+ let activeTab = 'space';
 
- layers.sharedDefs.innerHTML = SHARED_DEFS;
- setNav('gear');
+ if(progress) progress.syncFromSaves();
+ refreshLines();
+
+ layers.sharedDefs.innerHTML = mergedSharedDefs();
 
  setBackdrop((v, l) => {
   const top = -v.cy;
   const bottom = v.H - v.cy;
+  if(viewMode === 'treasure'){
+   l.wall.innerHTML =
+    `<rect x="${-v.W / 2}" y="${top}" width="${v.W}" height="${v.H}" fill="#2E3C73"/>` +
+    `<circle cx="${-v.W * .35}" cy="${top + 120}" r="180" fill="#4659A3" opacity=".28"/>` +
+    `<circle cx="${v.W * .38}" cy="${bottom - 100}" r="220" fill="#1F2B57" opacity=".45"/>`;
+   l.counter.innerHTML = '';
+   return;
+  }
   const shelfY = bottom - (v.W > v.H ? 62 : 90);
   l.wall.innerHTML = `<rect x="${-v.W / 2}" y="${top}" width="${v.W}" height="${v.H}" fill="url(#playroomDots)"/>`;
   l.counter.innerHTML =
@@ -47,12 +258,20 @@ function mount(ctx){
    `<rect x="${-v.W / 2}" y="${shelfY + 20}" width="${v.W}" height="6" fill="#59A899" opacity=".35"/>`;
  });
 
- function draw(){
+ function drawHome(){
+  viewMode = 'home';
+  if(progress) progress.syncFromSaves();
+  refreshLines();
+  setNav('gear');
   const v = Playroom.view;
   const top = -v.cy;
   const bottom = v.H - v.cy;
   const wide = v.W >= 900;
-  const games = Playroom.games;
+  const showLabels = progress ? progress.getWordLabels() : true;
+  const displayName = progress ? progress.getDisplayName() : '';
+  const allGames = Playroom.games;
+  let games = progress ? allGames.filter(g => !progress.isGameHidden(g.id)) : allGames;
+  if(!games.length) games = allGames;
   const n = games.length;
 
   const shelfY = bottom - (wide ? 62 : 90);
@@ -61,14 +280,16 @@ function mount(ctx){
 
   layers.stage.innerHTML = '';
   layers.cust.innerHTML = '';
+  layers.fx.innerHTML = '';
   Playroom.put(layers.cust, 0, 0, 1, 0);
   cardNodes = [];
+  chestNode = null;
 
-  /* Cheerful peeking animal friends along the shelf */
-  const friendScale = wide ? .62 : .72;
-  const friendSpacing = Math.min(270, v.W / 3.2);
+  /* Shelf friends + shiny Treasure Chest across 4 slots */
+  const friendScale = wide ? .56 : .62;
+  const slotSpacing = Math.min(220, (v.W - 104) / 3.8);
   chars.forEach((ch, i) => {
-   const fx = (i - 1) * friendSpacing;
+   const fx = (-1.5 + i) * slotSpacing;
    const delay = (-i * 0.55).toFixed(2);
    G(
     layers.cust,
@@ -79,6 +300,19 @@ function mount(ctx){
    );
   });
 
+  const chestX = 1.5 * slotSpacing;
+  const chestScale = wide ? .92 : .84;
+  const count = progress ? totalUnlocked(progress) : 0;
+  chestNode = G(
+   layers.cust,
+   `<g class="bob" style="animation-delay:-0.35s">${treasureChestSvg(count, displayName, showLabels)}</g>`,
+   chestX,
+   shelfY - 12,
+   chestScale
+  );
+  chestNode.style.cursor = 'pointer';
+  chestNode.btn = openTreasureBox;
+
   /* Title */
   G(
    layers.stage,
@@ -87,36 +321,48 @@ function mount(ctx){
    titleY
   );
 
-  /* Responsive game cards grid */
+  /* Responsive game cards grid — enlarges cards when fewer games are on the shelf */
   const areaTop = titleY + (wide ? 48 : 68);
   const friendTop = shelfY - 165 * friendScale;
   const areaBottom = friendTop - (wide ? 20 : 34);
   const areaH = Math.max(260, areaBottom - areaTop);
   const centerY = (areaTop + areaBottom) / 2;
 
-  let cols = 1;
-  if(n === 1) cols = 1;
-  else if(n === 2) cols = 2;
-  else if(n === 3) cols = wide ? 3 : 2;
-  else if(n === 4) cols = 2;
-  else cols = wide ? 3 : 2;
-
-  const rows = Math.ceil(n / cols);
+  const maxW = Math.min(v.W - 96, 1120);
   const gapX = wide ? 44 : 34;
   const gapY = wide ? 38 : 34;
-  const maxW = Math.min(v.W - 96, 1120);
-  const cellW = (maxW - gapX * (cols - 1)) / cols;
-  const cellH = (areaH - gapY * (rows - 1)) / rows;
 
-  const cardW = n === 1
-   ? Math.min(370, cellW, cellH * 0.94)
-   : Math.min(310, cellW, cellH * 0.92);
+  function cardSizeForCols(cCount, cap){
+   const rCount = Math.ceil(n / cCount);
+   const cw = (maxW - gapX * (cCount - 1)) / cCount;
+   const ch = (areaH - gapY * (rCount - 1)) / rCount;
+   return Math.min(cap, cw, ch * 0.92);
+  }
+
+  let cols = 1;
+  let capW = 310;
+  if(n === 1){
+   cols = 1;
+   capW = 390;
+  }else if(n === 2){
+   capW = 370;
+   cols = cardSizeForCols(1, capW) > cardSizeForCols(2, capW) ? 1 : 2;
+  }else if(n === 3){
+   cols = wide ? 3 : 2;
+  }else if(n === 4){
+   cols = 2;
+  }else{
+   cols = wide ? 3 : 2;
+  }
+
+  const rows = Math.ceil(n / cols);
+  const cardW = cardSizeForCols(cols, capW);
   const cardH = n === 1 ? cardW * 1.06 : cardW * 1.08;
   const rx = Math.round(cardW * 0.13);
   const innerSize = cardW * 0.78;
   const innerY = -cardH * 0.1;
   const labelY = cardH * 0.37;
-  const labelSize = n === 1 ? 38 : Math.max(26, Math.round(cardW * 0.125));
+  const labelSize = n <= 2 ? Math.max(28, Math.round(cardW * 0.115)) : Math.max(24, Math.round(cardW * 0.12));
   const iconScale = (cardW / 320) * 1.0;
 
   const gridH = rows * cardH + (rows - 1) * gapY;
@@ -133,29 +379,312 @@ function mount(ctx){
    const accent = game.cardAccent || '#F7B32B';
    const delay = (-i * 0.4).toFixed(2);
    const shadowD = roundedCardPath(cardW, cardH, rx);
+   const hasNew = progress ? progress.hasBadge(game.id) : false;
+   const titleStr = showLabels ? game.title.toUpperCase() : game.title;
+   const badgeHtml = hasNew
+    ? `<g transform="translate(${(cardW / 2 - 22).toFixed(1)} ${(-cardH / 2 + 12).toFixed(1)})">${newRibbonSvg(showLabels)}</g>`
+    : '';
 
    const cardHtml =
     `<g transform="translate(0 12)"><path d="${shadowD}" fill="#1E3266" opacity=".22"/></g>` +
     `<path d="${shadowD}" fill="#fff" stroke="${accent}" stroke-width="5"/>` +
     `<circle cx="0" cy="${innerY}" r="${innerSize * 0.48}" fill="${bg}"/>` +
     `<g class="bob" style="animation-delay:${delay}s"><g transform="translate(0 ${innerY}) scale(${iconScale})">${game.iconSvg || ''}</g></g>` +
-    `<text x="0" y="${labelY}" text-anchor="middle" font-size="${labelSize}" font-weight="800" fill="#34508F" style="font-family:inherit">${game.title}</text>`;
+    `<text x="0" y="${labelY}" text-anchor="middle" font-size="${labelSize}" font-weight="800" fill="#34508F" style="font-family:inherit">${escapeXml(titleStr)}</text>` +
+    badgeHtml;
 
    const g = G(layers.stage, cardHtml, x, y);
    g.style.cursor = 'pointer';
-   g.btn = () => openGame(game.id);
+   g.btn = () => {
+    if(progress && progress.hasBadge(game.id)){
+     progress.setBadge(game.id, false);
+    }
+    openGame(game.id);
+   };
    cardNodes.push(g);
   });
+
+  if(Playroom.layout && ctx.layers.wall){
+   /* Keep backdrop aligned with home mode */
+   const shelf = bottom - (v.W > v.H ? 62 : 90);
+   ctx.layers.wall.innerHTML = `<rect x="${-v.W / 2}" y="${top}" width="${v.W}" height="${v.H}" fill="url(#playroomDots)"/>`;
+   ctx.layers.counter.innerHTML =
+    `<rect x="${-v.W / 2}" y="${shelf}" width="${v.W}" height="${v.H}" fill="#76C7B7"/>` +
+    `<rect x="${-v.W / 2}" y="${shelf}" width="${v.W}" height="20" fill="#A5DFD3"/>` +
+    `<rect x="${-v.W / 2}" y="${shelf + 20}" width="${v.W}" height="6" fill="#59A899" opacity=".35"/>`;
+  }
+ }
+
+ function drawTreasureBox(){
+  viewMode = 'treasure';
+  if(progress) progress.syncFromSaves();
+  setNav('home', closeTreasureBox);
+  const v = Playroom.view;
+  const top = -v.cy;
+  const bottom = v.H - v.cy;
+  const wide = v.W >= 820;
+  const showLabels = progress ? progress.getWordLabels() : true;
+  const displayName = progress ? progress.getDisplayName() : '';
+
+  /* Refresh album backdrop */
+  layers.wall.innerHTML =
+   `<rect x="${-v.W / 2}" y="${top}" width="${v.W}" height="${v.H}" fill="#2E3C73"/>` +
+   `<circle cx="${-v.W * .35}" cy="${top + 120}" r="180" fill="#4659A3" opacity=".28"/>` +
+   `<circle cx="${v.W * .38}" cy="${bottom - 100}" r="220" fill="#1F2B57" opacity=".45"/>`;
+  layers.counter.innerHTML = '';
+  layers.cust.innerHTML = '';
+  layers.stage.innerHTML = '';
+  layers.fx.innerHTML = '';
+
+  /* Warm storybook album panel */
+  const padX = wide ? 36 : 22;
+  const panelTop = top + (wide ? 96 : 112);
+  const panelBot = bottom - 28;
+  const panelW = Math.min(v.W - padX * 2, 1080);
+  const panelH = Math.max(420, panelBot - panelTop);
+  const panelCY = (panelTop + panelBot) / 2;
+
+  G(
+   layers.stage,
+   `<g transform="translate(0 10)"><path d="${roundedCardPath(panelW, panelH, 34)}" fill="#162047" opacity=".45"/></g>` +
+   `<path d="${roundedCardPath(panelW, panelH, 34)}" fill="#FFF8E7" stroke="#FFCF33" stroke-width="6"/>`,
+   0,
+   panelCY
+  );
+
+  /* Header banner */
+  const headerY = top + (wide ? 54 : 64);
+  if(displayName && showLabels){
+   const title = `${displayName}'S TREASURES`;
+   const fs = wide ? 44 : Math.min(34, Math.max(22, (v.W - 220) / (title.length * 0.62)));
+   G(
+    layers.stage,
+    `<g transform="translate(${(-title.length * fs * 0.34 - 28).toFixed(1)} -12)">${starPath(16, '#FFCF33')}</g>` +
+    `<text text-anchor="middle" font-size="${fs.toFixed(1)}" font-weight="900" fill="#FFF8DC" style="font-family:inherit">${escapeXml(title)}</text>` +
+    `<g transform="translate(${(title.length * fs * 0.34 + 28).toFixed(1)} -12)">${starPath(16, '#FFCF33')}</g>`,
+    0,
+    headerY
+   );
+  }else{
+   G(
+    layers.stage,
+    `<g transform="translate(-54 -10)">${starPath(14, '#FFCF33')}</g>` +
+    `<path d="M-30 8L-36 -20L-16 -6L0 -26L16 -6L36 -20L30 8Z" fill="#FFCF33" stroke="#D99B16" stroke-width="3" stroke-linejoin="round"/>` +
+    `<rect x="-30" y="2" width="60" height="10" rx="4" fill="#FFD95E" stroke="#D99B16" stroke-width="2.5"/>` +
+    `<circle cx="0" cy="-4" r="5" fill="#F0507E"/>` +
+    `<g transform="translate(54 -10)">${starPath(14, '#FFCF33')}</g>`,
+    0,
+    headerY
+   );
+  }
+
+  /* 3 Big Category Tabs */
+  const tabY = panelTop + 50;
+  const tabGap = wide ? 24 : 14;
+  const tabW = Math.min(240, (panelW - 44 - tabGap * 2) / 3);
+  const tabH = 66;
+  const tabs = [
+   { id: 'space', label: 'SPACE', color: '#4B6BD6', bg: '#E3ECFF' },
+   { id: 'ocean', label: 'OCEAN', color: '#1E9AD6', bg: '#D6F5FF' },
+   { id: 'stars', label: 'STARS', color: '#D99B16', bg: '#FFF0C2' }
+  ];
+
+  tabs.forEach((tb, i) => {
+   const tx = (i - 1) * (tabW + tabGap);
+   const isOn = activeTab === tb.id;
+   const [got, tot] = progress ? countTab(tb.id, progress) : [0, 0];
+   const pillW = 54;
+   const iconX = showLabels ? -tabW * 0.3 : -18;
+   const textHtml = showLabels
+    ? `<text x="${(-6).toFixed(1)}" y="7" text-anchor="middle" font-size="${wide ? 21 : 16}" font-weight="800" fill="${isOn ? '#fff' : '#34508F'}" style="font-family:inherit">${tb.label}</text>`
+    : '';
+   const tabHtml =
+    `<path d="${roundedCardPath(tabW, tabH, 20)}" fill="${isOn ? tb.color : tb.bg}" stroke="${isOn ? '#34508F' : tb.color}" stroke-width="${isOn ? 4.5 : 3}"/>` +
+    `<g transform="translate(${iconX.toFixed(1)} 0)">${tabIconSvg(tb.id)}</g>` +
+    textHtml +
+    `<g transform="translate(${(tabW / 2 - pillW / 2 - 10).toFixed(1)} 0)">
+      <rect x="${-pillW / 2}" y="-14" width="${pillW}" height="28" rx="14" fill="${isOn ? '#FFCF33' : '#fff'}" stroke="${isOn ? '#fff' : tb.color}" stroke-width="2"/>
+      <text y="6" text-anchor="middle" font-size="15" font-weight="800" fill="#34508F" style="font-family:inherit">${got}/${tot}</text>
+     </g>`;
+
+   const tg = G(layers.stage, tabHtml, tx, tabY);
+   tg.style.cursor = 'pointer';
+   tg.btnRepeat = true;
+   tg.btn = () => {
+    if(activeTab !== tb.id){
+     activeTab = tb.id;
+     drawTreasureBox();
+    }
+   };
+  });
+
+  /* Album Item Grid */
+  const gridTop = tabY + tabH / 2 + 24;
+  const gridBot = panelBot - 24;
+  const gridW = panelW - 44;
+  const gridH = Math.max(240, gridBot - gridTop);
+  const gridCY = (gridTop + gridBot) / 2;
+
+  const items = activeTab === 'space' ? SPACE_ITEMS
+   : activeTab === 'ocean' ? OCEAN_ITEMS
+   : STAR_ITEMS;
+
+  let cols = 4;
+  if(activeTab === 'space') cols = wide ? 4 : 3;
+  else if(activeTab === 'ocean') cols = wide ? 5 : 4;
+  else cols = wide ? 5 : 3;
+
+  const rows = Math.ceil(items.length / cols);
+  const gapX = wide ? 18 : 12;
+  const gapY = wide ? 18 : 12;
+  const cellW = (gridW - gapX * (cols - 1)) / cols;
+  const cellH = (gridH - gapY * (rows - 1)) / rows;
+  const slotW = Math.min(wide ? 190 : 170, cellW);
+  const slotH = Math.min(wide ? 186 : 162, cellH);
+  const totalGridH = rows * slotH + (rows - 1) * gapY;
+
+  items.forEach((item, i) => {
+   const r = Math.floor(i / cols);
+   const c = i % cols;
+   const rowCount = r === rows - 1 ? items.length - r * cols : cols;
+   const rowW = rowCount * slotW + (rowCount - 1) * gapX;
+   const ix = -rowW / 2 + slotW / 2 + c * (slotW + gapX);
+   const iy = gridCY - totalGridH / 2 + slotH / 2 + r * (slotH + gapY);
+
+   const unlocked = progress ? progress.hasTreasure(item.key) : false;
+   const artR = Math.min(slotW, slotH) * 0.3;
+   const artY = showLabels && unlocked ? -slotH * 0.08 : 0;
+
+   let artHtml = '';
+   if(activeTab === 'space'){
+    const raw = item.isCustom
+     ? (Playroom.spaceArt ? Playroom.spaceArt.customPlanetSvg(artR * 0.92) : `<circle r="${artR * 0.8}" fill="#A471F5"/>`)
+     : (Playroom.spaceArt ? Playroom.spaceArt.planetSvg(item.id, artR) : `<circle r="${artR * 0.8}" fill="#69B4FF"/>`);
+    artHtml = unlocked ? raw : `<g opacity=".26">${raw}</g>`;
+   }else if(activeTab === 'ocean'){
+    if(item.isPhoto && Playroom.oceanArt && Playroom.oceanArt.whalePhotoCardSvg){
+     const photoScale = (artR / 56) * 0.92;
+     const raw = `<g transform="rotate(-4)">${Playroom.oceanArt.whalePhotoCardSvg(photoScale)}</g>`;
+     artHtml = unlocked ? raw : `<g filter="url(#odSil)" opacity=".65">${raw}</g>`;
+    }else if(Playroom.oceanArt && Playroom.oceanArt.creatureSvg){
+     const s = artR / 44;
+     const raw = `<g transform="scale(${s.toFixed(2)})">${Playroom.oceanArt.creatureSvg(item.id, { glow: unlocked })}</g>`;
+     artHtml = unlocked ? raw : `<g filter="url(#odSil)">${raw}</g>`;
+    }
+   }else{
+    const s = artR / 38;
+    let raw = '';
+    if(item.group === 'chef'){
+     raw = `<g transform="scale(${s.toFixed(2)})">${miniDishSvg(item.id)}</g><g transform="translate(${(artR * 0.72).toFixed(1)} ${(-artR * 0.7).toFixed(1)})">${starPath(12, '#FFCF33', '#D99B16')}</g>`;
+    }else if(item.group === 'dress'){
+     const ch = Playroom.characters && Playroom.characters[item.charId];
+     raw = ch
+      ? `<g transform="translate(0 ${(artR * 0.62).toFixed(1)}) scale(${(s * 0.34).toFixed(2)})">${ch.render(false)}</g><g transform="translate(${(artR * 0.72).toFixed(1)} ${(-artR * 0.68).toFixed(1)})">${starPath(12, '#FFCF33', '#D99B16')}</g>`
+      : starPath(artR * 0.7, '#FFCF33');
+    }else if(item.group === 'pet'){
+     const ch = Playroom.characters && Playroom.characters[item.charId];
+     raw = ch
+      ? `<g transform="translate(0 ${(artR * 0.62).toFixed(1)}) scale(${(s * 0.34).toFixed(2)})">${ch.render(false)}</g><g transform="translate(${(artR * 0.68).toFixed(1)} ${(-artR * 0.64).toFixed(1)})">${miniHeartSvg(11)}</g>`
+      : miniHeartSvg(artR * 0.6);
+    }else{
+     const meta = progress ? progress.getTreasure('house:stars') : null;
+     const hCount = meta && meta.count ? meta.count : 0;
+     raw = `<g transform="scale(${s.toFixed(2)})">${miniHouseSvg()}</g>` +
+      `<g transform="translate(${(artR * 0.72).toFixed(1)} ${(-artR * 0.7).toFixed(1)})">${starPath(14, '#FFCF33', '#D99B16')}</g>` +
+      (unlocked && hCount > 0
+       ? `<g transform="translate(${(-artR * 0.7).toFixed(1)} ${(-artR * 0.68).toFixed(1)})"><circle r="13" fill="#34508F" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="13" font-weight="800" fill="#FFCF33" style="font-family:inherit">${hCount}</text></g>`
+       : '');
+    }
+    artHtml = unlocked ? raw : `<g opacity=".26">${raw}</g>`;
+   }
+
+   const cardFill = unlocked
+    ? (activeTab === 'space' ? '#23316B' : activeTab === 'ocean' ? '#D6F5FF' : (item.bg || '#FFF0C2'))
+    : '#EFE6D2';
+   const stroke = unlocked
+    ? (item.rare ? '#FFCF33' : activeTab === 'space' ? '#7090F0' : activeTab === 'ocean' ? '#2898D6' : '#E8A838')
+    : '#D5C9B0';
+   const textColor = activeTab === 'space' ? '#FFF8DC' : '#34508F';
+   const labelFs = Math.max(12, Math.min(16, slotW * 0.11));
+   const labelHtml = unlocked && showLabels
+    ? `<text y="${(slotH / 2 - 14).toFixed(1)}" text-anchor="middle" font-size="${labelFs.toFixed(1)}" font-weight="800" fill="${textColor}" style="font-family:inherit">${escapeXml(item.label)}</text>`
+    : '';
+   const starCorner = unlocked && item.rare
+    ? `<g transform="translate(${(slotW / 2 - 18).toFixed(1)} ${(-slotH / 2 + 18).toFixed(1)})">${starPath(11, '#FFCF33')}</g>`
+    : '';
+
+   const innerHtml =
+    `<path d="${roundedCardPath(slotW, slotH, 20)}" fill="${cardFill}" stroke="${stroke}" stroke-width="${unlocked ? 3.5 : 2.5}"${unlocked ? '' : ' stroke-dasharray="7 6"'}/>` +
+    `<g transform="translate(0 ${artY.toFixed(1)})">${artHtml}</g>` +
+    starCorner +
+    labelHtml;
+
+   const g = G(layers.stage, innerHtml, ix, iy);
+   g.style.cursor = 'pointer';
+   g.btnRepeat = true;
+   g.btn = () => {
+    if(!unlocked){
+     Playroom.audio.snd.plop();
+     const lockKey = activeTab === 'space' ? 'hub:locked_space'
+      : activeTab === 'ocean' ? 'hub:locked_ocean'
+      : 'hub:locked_stars';
+     Playroom.audio.say(lockKey, true);
+     return;
+    }
+    /* Pop bounce + confetti + voice recording/fact */
+    g.innerHTML = `<g class="pop">${innerHtml}</g>`;
+    ctx.burst(ix, iy, ['#FFCF33', '#F0507E', '#6BE675', '#6EC4FF', '#fff'], 14);
+    if(activeTab === 'stars'){
+     Playroom.audio.snd.yay();
+     Playroom.audio.say(item.say, true);
+    }else if(activeTab === 'space'){
+     Playroom.audio.snd.ding();
+     Playroom.audio.say(item.say, true);
+    }else{
+     Playroom.audio.snd.splash();
+     Playroom.audio.say('ocean-dive:' + item.id, true);
+    }
+   };
+  });
+ }
+
+ function pickDefaultTab(){
+  if(!progress) return 'space';
+  if(countTab('space', progress)[0] > 0) return 'space';
+  if(countTab('ocean', progress)[0] > 0) return 'ocean';
+  if(countTab('stars', progress)[0] > 0) return 'stars';
+  return 'space';
+ }
+
+ function openTreasureBox(){
+  if(progress) progress.syncFromSaves();
+  activeTab = pickDefaultTab();
+  Playroom.audio.snd.yay();
+  drawTreasureBox();
+  Playroom.audio.say('hub:treasures');
+ }
+
+ function closeTreasureBox(){
+  viewMode = 'home';
+  drawHome();
+  say('home');
+  idle();
  }
 
  setScreen({
   say: 'hub:home',
   down(){},
-  layout: draw,
-  hint: () => cardNodes.length ? [[cardNodes[0].p.x, cardNodes[0].p.y + 40]] : null
+  layout: () => {
+   if(viewMode === 'treasure') drawTreasureBox();
+   else drawHome();
+  },
+  hint: () => {
+   if(viewMode === 'treasure') return null;
+   return cardNodes.length ? [[cardNodes[0].p.x, cardNodes[0].p.y + 40]] : null;
+  }
  });
 
- draw();
+ drawHome();
  say('home');
  idle();
 }
@@ -164,5 +693,5 @@ function unmount(){
  /* Nothing extra to clean up; core.resetStage clears all layers */
 }
 
-Playroom.dashboard = { mount, unmount, lines: HUB_LINES };
+Playroom.dashboard = { mount, unmount, refreshLines, get lines(){ return buildHubLines(); } };
 })();

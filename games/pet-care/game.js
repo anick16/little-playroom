@@ -469,6 +469,7 @@ function mount(gameCtx){
   tray.innerHTML = '';
   hand.innerHTML = '';
   if(activeHintReset) activeHintReset();
+  if(Playroom.progress && pet && pet.char) Playroom.progress.unlock('pet:' + pet.char.id);
   say('yay');
   snd.yay();
   petG.innerHTML = drawBaseAnimal(true);

@@ -709,8 +709,16 @@ function markDiscovered(id){
  const isNew = !state.discovered[id];
  state.discovered[id] = true;
  saveState(state);
+ if(Playroom.progress) Playroom.progress.unlock('ocean:' + id);
  if(isNew) newFindPulse = true;
  return isNew;
+}
+
+function clampHideX(rawX, v){
+ if(v.W <= 860){
+  return Math.max(-275, Math.min(v.W / 2 - 95, rawX));
+ }
+ return Math.max(-v.W / 2 + 115, Math.min(v.W / 2 - 95, rawX));
 }
 
 /* ===== SCENE: The Dive ===== */
@@ -737,6 +745,7 @@ function enterDive(){
  let pilotFlipped = false;
  let target = null; // { worldX, worldY }
  let steering = false;
+ let steerJoy = null; // { x0, y0, curX, curY, downAt, active }
  let camY = Math.max(0, subY - v0.H * 0.45);
  let headlightOn = false;
  let lastHeadlight = false;
@@ -870,6 +879,8 @@ function enterDive(){
  /* Hiding spots nodes */
  const hideG = ctx.G(worldG, '');
  hideSpots.forEach(hs => {
+  hs.rawX = hs.x;
+  hs.x = clampHideX(hs.rawX, v0);
   const wrap = ctx.G(hideG, `<g data-act="hide" data-id="${hs.id}" style="cursor:pointer">${hidingSpotSvg(hs.type, false)}</g>`, hs.x, hs.y);
   hs.node = wrap;
   if(hs.rare){
@@ -942,6 +953,8 @@ function enterDive(){
  /* HUD layer */
  const hudG = ctx.G(stage, '');
  const meterG = ctx.G(hudG, '');
+ const joyG = ctx.G(hudG, '');
+ joyG.setAttribute('pointer-events', 'none');
  const bottomBarG = ctx.G(hudG, '');
  const whaleCamG = ctx.G(hudG, '');
  const bannerG = ctx.G(hudG, '');
@@ -1141,6 +1154,12 @@ function enterDive(){
  function draw(){
   const v = ctx.view;
   camY = ctx.clamp(camY, 0, Math.max(0, WORLD_H - v.H));
+  hideSpots.forEach(hs => {
+   if(hs.rawX === undefined) hs.rawX = hs.x;
+   hs.x = clampHideX(hs.rawX, v);
+   if(hs.node) ctx.put(hs.node, hs.x, hs.y);
+   if(hs.sparkle) ctx.put(hs.sparkle, hs.x + 28, hs.y - 26);
+  });
   drawDepthMeter(v);
   drawBottomBar(v);
   drawWhaleCamButton(v);
@@ -1153,6 +1172,32 @@ function enterDive(){
  startLoop((dt, t) => {
   const v = ctx.view;
   const maxCam = Math.max(0, WORLD_H - v.H);
+
+  /* Relative joystick / press-hold steering on mobile */
+  if(steering && steerJoy){
+   if(steerJoy.active){
+    const jdx = steerJoy.curX - steerJoy.x0;
+    const jdy = steerJoy.curY - steerJoy.y0;
+    const mag = Math.hypot(jdx, jdy);
+    if(mag > 8){
+     const pull = Math.min(1, mag / 85);
+     const step = pull * 145;
+     target = {
+      x: ctx.clamp(subX + (jdx / mag) * step, -v.W / 2 + 88, v.W / 2 - 88),
+      y: ctx.clamp(subY + (jdy / mag) * step, 100, WORLD_H - 110)
+     };
+    }else{
+     target = null;
+    }
+   }else if(v.W <= 860 && performance.now() - steerJoy.downAt > 160){
+    let wy = steerJoy.curY - (-v.cy - camY);
+    if(wy > subY + 20) wy -= 115;
+    const relY = (steerJoy.curY + v.cy) / v.H;
+    if(relY > 0.72) wy += 120;
+    else if(relY < 0.25) wy -= 120;
+    target = { x: steerJoy.curX, y: ctx.clamp(wy, 100, WORLD_H - 110) };
+   }
+  }
 
   /* Smooth submarine steering */
   if(target){
@@ -1588,13 +1633,34 @@ function enterDive(){
    /* Ignore steering taps on HUD band */
    if(p.y < -ctx.view.cy + 88) return;
    steering = true;
-   const wy = p.y - (-ctx.view.cy - camY);
-   target = { x: p.x, y: wy };
+   steerJoy = { x0: p.x, y0: p.y, curX: p.x, curY: p.y, downAt: performance.now(), active: false };
+   if(ctx.view.W > 860){
+    const wy = p.y - (-ctx.view.cy - camY);
+    target = { x: p.x, y: ctx.clamp(wy, 100, WORLD_H - 110) };
+   }
    sound.bubble(0.95);
   },
   move(p){
-   if(!steering) return;
+   if(!steering || !steerJoy) return;
    const v = ctx.view;
+   steerJoy.curX = p.x;
+   steerJoy.curY = p.y;
+   if(v.W <= 860){
+    const dx = p.x - steerJoy.x0;
+    const dy = p.y - steerJoy.y0;
+    const dist = Math.hypot(dx, dy);
+    if(dist > 14) steerJoy.active = true;
+    if(steerJoy.active){
+     const cap = 64;
+     const s = dist > cap ? cap / dist : 1;
+     const tx = steerJoy.x0 + dx * s;
+     const ty = steerJoy.y0 + dy * s;
+     joyG.innerHTML =
+      `<circle cx="${steerJoy.x0.toFixed(1)}" cy="${steerJoy.y0.toFixed(1)}" r="54" fill="#FFFFFF" fill-opacity=".14" stroke="#FFFFFF" stroke-opacity=".5" stroke-width="3"/>` +
+      `<circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="22" fill="#8FE4FF" fill-opacity=".55" stroke="#FFFFFF" stroke-width="3"/>`;
+    }
+    return;
+   }
    let wy = p.y - (-v.cy - camY);
    /* Gently nudge deeper/shallower when holding near bottom/top edge */
    const relY = (p.y + v.cy) / v.H;
@@ -1602,8 +1668,18 @@ function enterDive(){
    else if(relY < 0.25) wy -= 120;
    target = { x: p.x, y: ctx.clamp(wy, 100, WORLD_H - 110) };
   },
-  up(){
+  up(_p, _id, cancel){
+   joyG.innerHTML = '';
+   if(!cancel && steerJoy){
+    if(steerJoy.active){
+     target = null;
+    }else if(ctx.view.W <= 860 && performance.now() - steerJoy.downAt <= 320){
+     const wy = steerJoy.y0 - (-ctx.view.cy - camY);
+     target = { x: steerJoy.x0, y: ctx.clamp(wy, 100, WORLD_H - 110) };
+    }
+   }
    steering = false;
+   steerJoy = null;
   },
   layout: draw,
   hint: () => [[subX + 120, subY - ctx.view.cy - camY + 120]]
@@ -2317,6 +2393,35 @@ function unmount(){
  state = null;
  sound = null;
 }
+
+/* Read-only art helpers for the Home Treasure Box */
+Playroom.oceanArt = {
+ defs: `
+<radialGradient id="odGoldGlow" cx="50%" cy="50%" r="50%">
+ <stop offset="0%" stop-color="#FFF199" stop-opacity=".85"/>
+ <stop offset="60%" stop-color="#FFD23F" stop-opacity=".28"/>
+ <stop offset="100%" stop-color="#FFD23F" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="odCyanGlow" cx="50%" cy="50%" r="50%">
+ <stop offset="0%" stop-color="#87F9FF" stop-opacity=".85"/>
+ <stop offset="55%" stop-color="#30C8FF" stop-opacity=".25"/>
+ <stop offset="100%" stop-color="#30C8FF" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="odPinkGlow" cx="50%" cy="50%" r="50%">
+ <stop offset="0%" stop-color="#FFD0F2" stop-opacity=".82"/>
+ <stop offset="60%" stop-color="#F57AC9" stop-opacity=".22"/>
+ <stop offset="100%" stop-color="#F57AC9" stop-opacity="0"/>
+</radialGradient>
+<filter id="odSil">
+ <feColorMatrix type="matrix" values="0 0 0 0 0.14  0 0 0 0 0.29  0 0 0 0 0.48  0 0 0 0.42 0"/>
+</filter>
+<clipPath id="odPhotoClip">
+ <rect x="-66" y="-48" width="132" height="92" rx="8"/>
+</clipPath>`,
+ creatureSvg,
+ whalePhotoCardSvg,
+ creatures: CREATURES
+};
 
 Playroom.register({
  id: 'ocean-dive',

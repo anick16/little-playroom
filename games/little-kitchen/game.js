@@ -615,6 +615,7 @@ function mount(gameCtx){
  function finish(y0){
   hand.innerHTML = '';
   if(activeHintReset) activeHintReset();
+  if(Playroom.progress && dish && dish.type) Playroom.progress.unlock('kitchen:' + dish.type);
   say('yum');
   snd.yay();
   drawCust(true);

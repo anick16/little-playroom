@@ -1,8 +1,8 @@
 # Little Playroom — Hosting & Adding New Games
 
-**Little Playroom** is a zero-build, offline-ready multi-game web app designed for young children (no reading needed, no timers, no scores, no ads, no links out).
+**Little Playroom** is a zero-build, offline-ready multi-game web app designed for young children (ages 2–5): no ads, no external links, no fail states, no countdown timers, and tap works alongside drag.
 
-Every game automatically appears on the child-friendly Dashboard and gets its own section in the **Grown-ups** voice recorder (hold the gear icon on the Dashboard for 2 seconds).
+Every game automatically appears on the child-friendly Dashboard, can be shown/hidden or given a `NEW!` ribbon in **Grown-ups**, can award keepsakes into the shared **Home Treasure Box**, and gets its own section in the **Grown-ups** voice recorder (hold the gear icon on the Dashboard for 2 seconds).
 
 ---
 
@@ -14,9 +14,9 @@ Because everything uses plain HTML, CSS, JavaScript, and relative paths (`./...`
 - **Cloudflare Pages**: Connect the repo or drag-and-drop this folder in the dashboard (no build command, output directory `/`).
 - **Vercel / Netlify**: Connect the repo or drag-and-drop the folder as a static site.
 
-> **Important for voice recording**: Browsers only allow microphone recording (`MediaRecorder`) over **HTTPS** (or `localhost`). On iPad/iPhone, open the HTTPS site in Safari → Share → **Add to Home Screen**, then record your voice *inside the home screen app* so recordings persist separately from Safari tabs.
+> **Important for voice recording**: Browsers only allow microphone recording (`MediaRecorder`) over **HTTPS** (or `localhost`). On iPad/iPhone, open the HTTPS site in Safari → Share → **Add to Home Screen**, then record your voice *inside the home screen app* so recordings persist separately from Safari tabs. Use **Backup recordings** / **Restore recordings** in Grown-ups to move voice packs between devices.
 
-> **Updating cached files**: Whenever you add or edit a game, bump the cache name in `sw.js` (e.g. `'little-playroom-1'` → `'little-playroom-2'`) so offline copies refresh cleanly.
+> **Updating cached files**: Whenever you add or edit a game, bump the cache name in `sw.js` (e.g. `'little-playroom-8'` → `'little-playroom-9'`) so offline copies refresh cleanly. `sw.js` uses a `1500ms` network timeout so weak connections fall back to cache immediately.
 
 ---
 
@@ -34,7 +34,6 @@ const Playroom = window.Playroom = window.Playroom || {};
 const LINES = {
   home: 'Who needs help today?',
   wash: 'Scrub with bubbles!'
-  // ...add your spoken prompts here
 };
 
 function mount(ctx){
@@ -87,7 +86,7 @@ Playroom.register({
 > **Voice key tip**: By default, `Playroom.register` namespaces your prompts as `<id>:<key>` so two games can both have a `home` or `feed` prompt without colliding. (Little Kitchen explicitly sets `voicePrefix: ''` only to stay backward-compatible with previously saved recordings.)
 
 ### Step 2: Load the script in `index.html`
-Add one line right after Little Kitchen:
+Add one line after the shared scripts (`shared/characters.js`, `shared/progress.js`, `shared/audio.js`, `shared/core.js`, `dashboard.js`):
 
 ```html
 <script src="games/my-game/game.js"></script>
@@ -103,7 +102,13 @@ const ASSETS = [
 ];
 ```
 
-The Dashboard grid adapts automatically from 1 game to 2, 3, 4, 6+ games, and the Grown-ups panel automatically shows a new recording section for your game.
+### Optional: Multi-File Plain-`<script>` Convention
+As games grow beyond ~1,000 lines, split them into plain `<script>` files (still zero-build, no ES modules needed) loaded in order:
+1. `games/<id>/data.js` — constants, palettes, facts, missions
+2. `games/<id>/art.js` — pure SVG artwork helpers
+3. `games/<id>/game.js` — scene logic and `Playroom.register(...)`
+
+List all three files in both `index.html` and `sw.js` `ASSETS`.
 
 ---
 
@@ -112,9 +117,12 @@ The Dashboard grid adapts automatically from 1 game to 2, 3, 4, 6+ games, and th
 | Helper | What it provides |
 |---|---|
 | `Playroom.characters` | Shared Bear, Bunny, and Frog (`bear`, `bunny`, `frog`, `list`, `folk`) |
+| `Playroom.progress` | Child name (`getChildName`, `getDisplayName`, `getSpokenName`), `getWordLabels()`, shelf rotation (`isGameHidden`, `setGameHidden`, `hasBadge`, `setBadge`), unified Treasure Box (`unlock`, `hasTreasure`, `getTreasure`, `countTreasures`, `syncFromSaves`, `resetGame`) |
 | `Playroom.audio.snd` | `pop`, `plop`, `swish`, `munch`, `ding`, `yay`, `sizzle`, `splash` |
+| `Playroom.audio` | `say`, `repeat`, `hush`, `setLine`, `exportVoices`, `importVoices` |
+| `g.btn` / `g.btnRepeat` | Tap handler on any SVG `<g>`. One-shot by default; set `g.btnRepeat = true` (optional `g.btnDebounce` ms, default `180`) for repeatable tabs/buttons |
 | `ctx.setTray(keys, { art })` | Rounded white tray buttons across the bottom |
-| `ctx.dragger({ can, art, hit, drop })` | Tap-OR-drag interaction for toddlers |
+| `ctx.dragger({ can, art, hit, drop })` | Tap-OR-drag interaction for young kids |
 | `ctx.showOK(fn)` / `ctx.positionOK()` | Pulsing green checkmark button |
 | `ctx.burst(x, y, cols, n)` | Celebration particle pop (respects reduced motion) |
 | `ctx.drawPips(steps, si)` | Step progress dots at the top of the screen |
@@ -122,25 +130,26 @@ The Dashboard grid adapts automatically from 1 game to 2, 3, 4, 6+ games, and th
 
 ---
 
-## 4. Next Game Blueprint: Pet Care (`games/pet-care/game.js`)
+## 4. Shared Progress & Treasure Box API (`shared/progress.js`)
 
-Everything is already wired for a cozy **Pet Care / Animal Vet** game reusing the same Bear, Bunny, and Frog:
+`Playroom.progress` stores unified state under `localStorage['lp-progress-v1']` and automatically migrates existing per-game saves (`se-state-v1`, `od-state-v1`, `lh-state`) on startup and whenever the Dashboard or Treasure Box opens.
 
-- **Palette**: Soft mint tile wall (`#DCF3EE`) + warm wood bath/table (`#E6B887`).
-- **Sound already included**: `Playroom.audio.snd.splash` for bubbles and rinsing!
-- **Suggested prompts (`lines`)**:
-  - `home`: *"Who should we care for?"*
-  - `soap`: *"Rub on the bubbles!"*
-  - `rinse`: *"Splash away the soap!"*
-  - `dry`: *"Tap or rub the towel!"*
-  - `brush`: *"Brush, brush, brush!"*
-  - `bandage`: *"Put on a band-aid!"*
-  - `treat`: *"Time for a yummy snack!"*
-  - `yay`: *"All clean and happy!"*
-- **Suggested steps** (same gentle pattern as Little Kitchen):
-  1. Pick Bear, Bunny, or Frog (reuse `Playroom.characters.list`).
-  2. Muddy spots overlay → scrub with sponge/bubbles (`move` + `down` tap).
-  3. Rinse with shower head (`snd.splash` + sparkles).
-  4. Towel dry (`swish` sound + bobbing animation).
-  5. Brush fur / apply a cute star or heart sticker/band-aid.
-  6. Give a quick berry or apple treat (`snd.munch` + celebration confetti!).
+```js
+// Unlock a keepsake in the Home Treasure Box (returns true if newly unlocked)
+if (Playroom.progress) {
+  Playroom.progress.unlock('my-game:star_1');
+}
+
+// Respect the Grown-ups sight-word label toggle
+const showWords = Playroom.progress ? Playroom.progress.getWordLabels() : true;
+```
+
+Currently registered Treasure Box prefixes:
+- `space:` — Space Explorer planet stickers (`moon`, `mars`, `jupiter`, `saturn`, `neptune`, `earth`) + `custom`
+- `ocean:` — Ocean Dive creatures (12 main + `golden_seahorse`, `bottle`)
+- `kitchen:` — Little Kitchen Chef Stars (`pizza`, `pancake`, `cupcake`)
+- `dress:` — Dress-Up Stars (`bear`, `bunny`, `frog`)
+- `pet:` — Pet Care Hearts (`bear`, `bunny`, `frog`)
+- `house:` — Little House Wish Stars (`stars` with `{ count, won }`)
+
+When adding a new resettable game, register its `storageKey` and `prefix` in `GAME_RESET_MAP` inside `shared/progress.js`.

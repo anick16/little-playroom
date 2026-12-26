@@ -1,5 +1,6 @@
-// Network first, so your updates show up; falls back to the saved copy offline.
-const C = 'little-playroom-7';
+// Network first with 1.5s timeout so updates show up without stalling offline/weak Wi-Fi.
+const C = 'little-playroom-8';
+const NETWORK_TIMEOUT_MS = 1500;
 const ASSETS = [
  './',
  'index.html',
@@ -7,6 +8,7 @@ const ASSETS = [
  'icon.png',
  'shared/styles.css',
  'shared/characters.js',
+ 'shared/progress.js',
  'shared/audio.js',
  'shared/core.js',
  'dashboard.js',
@@ -21,6 +23,12 @@ const ASSETS = [
  'games/space-explorer/game.js',
  'games/ocean-dive/game.js'
 ];
+function fetchWithTimeout(request, ms){
+ if(typeof AbortController === 'undefined') return fetch(request);
+ const ctrl = new AbortController();
+ const timer = setTimeout(() => ctrl.abort(), ms);
+ return fetch(request, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
+}
 self.addEventListener('install', e => {
  self.skipWaiting();
  e.waitUntil(caches.open(C).then(c => c.addAll(ASSETS)));
@@ -35,14 +43,23 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
  if(e.request.method !== 'GET') return;
  e.respondWith(
-  fetch(e.request)
+  fetchWithTimeout(e.request, NETWORK_TIMEOUT_MS)
    .then(r => {
+    if(!r || r.status >= 500) throw new Error('Bad network response');
     if(r.ok){
      const x = r.clone();
      caches.open(C).then(c => c.put(e.request, x));
     }
     return r;
    })
-   .catch(() => caches.match(e.request).then(r => r || caches.match('./')))
+   .catch(() =>
+    caches.match(e.request, { ignoreSearch: true }).then(r => {
+     if(r) return r;
+     if(e.request.mode === 'navigate'){
+      return caches.match('index.html').then(idx => idx || caches.match('./'));
+     }
+     return caches.match(e.request);
+    })
+   )
  );
 });

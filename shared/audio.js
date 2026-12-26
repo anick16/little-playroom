@@ -3,13 +3,52 @@
 
 const Playroom = window.Playroom = window.Playroom || {};
 
-/* ===== Web Audio synth ===== */
+/* ===== Web Audio synth & TTS warm-up ===== */
 let ac;
+let cachedVoices = [];
+let ttsPrimed = false;
+
+function loadVoices(){
+ if(!('speechSynthesis' in window)) return [];
+ try{
+  const list = speechSynthesis.getVoices();
+  if(list && list.length) cachedVoices = list;
+ }catch(e){}
+ return cachedVoices;
+}
+
+if('speechSynthesis' in window){
+ loadVoices();
+ try{
+  if(typeof speechSynthesis.addEventListener === 'function'){
+   speechSynthesis.addEventListener('voiceschanged', loadVoices);
+  }else{
+   speechSynthesis.onvoiceschanged = loadVoices;
+  }
+ }catch(e){}
+}
+
+function primeTTS(){
+ if(ttsPrimed || !('speechSynthesis' in window)) return;
+ ttsPrimed = true;
+ loadVoices();
+ try{
+  if(!speechSynthesis.speaking && !speechSynthesis.pending){
+   const u = new SpeechSynthesisUtterance(' ');
+   u.lang = 'en-US';
+   u.volume = 0;
+   u.rate = 2;
+   speechSynthesis.speak(u);
+  }
+ }catch(e){}
+}
+
 function unlock(){
  try{
   ac = ac || new (window.AudioContext || window.webkitAudioContext)();
   if(ac.state !== 'running') ac.resume();
  }catch(e){}
+ primeTTS();
 }
 
 function tone(f, d = .15, type = 'sine', v = .2, when = 0, to){
@@ -100,10 +139,27 @@ function registerGroup(id, title, prefix, lines){
  }
 }
 
+function setLine(fullKey, text){
+ linesMap[fullKey] = text;
+ for(const group of groups){
+  const entry = group.entries.find(item => item.fullKey === fullKey);
+  if(entry){
+   entry.text = text;
+   break;
+  }
+ }
+}
+
 function hush(){
  try{ playing && playing.stop(); }catch(e){}
  playing = null;
- try{ speechSynthesis.cancel(); }catch(e){}
+ if('speechSynthesis' in window){
+  try{
+   if(speechSynthesis.speaking || speechSynthesis.pending){
+    speechSynthesis.cancel();
+   }
+  }catch(e){}
+ }
 }
 
 function robot(fullKey){
@@ -113,9 +169,10 @@ function robot(fullKey){
  u.lang = 'en-US';
  u.rate = .92;
  u.pitch = 1.15;
- const v = speechSynthesis.getVoices().filter(voice => /^en/.test(voice.lang));
+ const all = cachedVoices.length ? cachedVoices : loadVoices();
+ const v = all.filter(voice => /^en/.test(voice.lang));
  u.voice = v.find(voice => /Samantha|Karen|Google US/.test(voice.name)) || v[0] || null;
- speechSynthesis.speak(u);
+ try{ speechSynthesis.speak(u); }catch(e){}
 }
 
 async function say(fullKey, force){
@@ -143,6 +200,94 @@ function repeat(){
  say(last, true);
 }
 
+/* ===== Voice Pack Export / Import (chunked base64) ===== */
+function bufToB64(buf){
+ const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+ let binary = '';
+ const chunk = 0x8000;
+ for(let i = 0; i < bytes.length; i += chunk){
+  binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+ }
+ return btoa(binary);
+}
+
+function b64ToBuf(b64){
+ const binary = atob(b64);
+ const len = binary.length;
+ const bytes = new Uint8Array(len);
+ for(let i = 0; i < len; i++){
+  bytes[i] = binary.charCodeAt(i);
+ }
+ return bytes.buffer;
+}
+
+async function toArrayBuffer(val){
+ if(!val) return null;
+ if(val instanceof ArrayBuffer) return val;
+ if(ArrayBuffer.isView(val)){
+  return val.buffer.slice(val.byteOffset, val.byteOffset + val.byteLength);
+ }
+ if(typeof Blob !== 'undefined' && val instanceof Blob){
+  return await val.arrayBuffer();
+ }
+ return null;
+}
+
+async function exportVoices(){
+ const packed = {};
+ let count = 0;
+ const keys = Object.keys(clips);
+ for(const key of keys){
+  const ab = await toArrayBuffer(clips[key]);
+  if(!ab || !ab.byteLength) continue;
+  packed[key] = bufToB64(ab);
+  count++;
+ }
+ const payload = {
+  app: 'little-playroom-voices',
+  version: 1,
+  exportedAt: new Date().toISOString(),
+  clips: packed
+ };
+ const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+ const url = URL.createObjectURL(blob);
+ const a = document.createElement('a');
+ a.href = url;
+ a.download = 'little-playroom-voices.json';
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ setTimeout(() => URL.revokeObjectURL(url), 1000);
+ return count;
+}
+
+async function importVoices(jsonText){
+ const data = JSON.parse(jsonText);
+ if(!data || typeof data !== 'object' || !data.clips || typeof data.clips !== 'object'){
+  throw new Error('Invalid voice backup file.');
+ }
+ const keys = Object.keys(data.clips);
+ let count = 0;
+ for(const key of keys){
+  const b64 = data.clips[key];
+  if(typeof b64 !== 'string' || !b64) continue;
+  const buf = b64ToBuf(b64);
+  if(!buf.byteLength) continue;
+  clips[key] = buf;
+  if(db){
+   try{
+    await new Promise((resolve, reject) => {
+     const q = store('readwrite').put(buf, key);
+     q.onsuccess = () => resolve();
+     q.onerror = () => reject(q.error);
+    });
+   }catch(e){}
+  }
+  count++;
+ }
+ return count;
+}
+
 /* ===== Grown-ups panel (hold gear for 2 seconds) ===== */
 let holdT = null;
 let rec = null;
@@ -155,19 +300,45 @@ function initPanel(){
  const panel = document.getElementById('panel');
  const closeBtn = document.getElementById('close');
  const vtog = document.getElementById('vtog');
+ const wtog = document.getElementById('wtog');
  const msg = document.getElementById('msg');
+ const settingsBox = document.getElementById('settings');
  const rowsBox = document.getElementById('rows');
+ let needsDashboardRefresh = false;
+ let resetConfirmTimers = {};
+
+ const setMsg = (text, ok) => {
+  msg.textContent = text || '';
+  msg.className = ok ? 'ok' : '';
+ };
 
  const updateToggle = () => {
   vtog.textContent = 'Spoken prompts: ' + (voiceOn ? 'on' : 'off');
  };
+ const updateWordToggle = () => {
+  if(!wtog) return;
+  const on = Playroom.progress ? Playroom.progress.getWordLabels() : true;
+  wtog.textContent = 'Big word labels: ' + (on ? 'on' : 'off');
+ };
  updateToggle();
+ updateWordToggle();
 
  vtog.onclick = () => {
   voiceOn = !voiceOn;
   try{ localStorage.setItem('voice', voiceOn ? 'on' : 'off'); }catch(e){}
   updateToggle();
  };
+
+ if(wtog){
+  wtog.onclick = () => {
+   if(!Playroom.progress) return;
+   const next = !Playroom.progress.getWordLabels();
+   Playroom.progress.setWordLabels(next);
+   needsDashboardRefresh = true;
+   updateWordToggle();
+   setMsg('Big word labels turned ' + (next ? 'on.' : 'off.'), true);
+  };
+ }
 
  const cancelHold = () => {
   clearTimeout(holdT);
@@ -183,7 +354,11 @@ function initPanel(){
   holdT = setTimeout(() => {
    gear.classList.remove('holding');
    hush();
-   msg.textContent = '';
+   needsDashboardRefresh = false;
+   setMsg('');
+   updateToggle();
+   updateWordToggle();
+   renderSettings();
    renderRows();
    panel.hidden = false;
   }, 2000);
@@ -194,10 +369,226 @@ function initPanel(){
 
  closeBtn.onclick = () => {
   if(rec) rec.stop();
+  Object.keys(resetConfirmTimers).forEach(k => clearTimeout(resetConfirmTimers[k]));
+  resetConfirmTimers = {};
   hush();
   panel.hidden = true;
+  const activeId = Playroom.getActiveGameId ? Playroom.getActiveGameId() : 'dashboard';
+  if((activeId === 'dashboard' || needsDashboardRefresh) && Playroom.openDashboard){
+   needsDashboardRefresh = false;
+   Playroom.openDashboard();
+   return;
+  }
   if(Playroom.idle) Playroom.idle();
  };
+
+ function renderSettings(){
+  if(!settingsBox) return;
+  settingsBox.innerHTML = '';
+  const progress = Playroom.progress;
+
+  /* 1. Personalization & Voice Backup */
+  const persSec = document.createElement('section');
+  persSec.className = 'section';
+
+  const persHead = document.createElement('div');
+  persHead.className = 'section-head';
+  const persTitle = document.createElement('h2');
+  persTitle.textContent = 'Personalize & Backup';
+  persHead.append(persTitle);
+  persSec.append(persHead);
+
+  if(progress){
+   const nameRow = document.createElement('div');
+   nameRow.className = 'row';
+   const nameInput = document.createElement('input');
+   nameInput.type = 'text';
+   nameInput.className = 'name-input';
+   nameInput.maxLength = 18;
+   nameInput.placeholder = "Child's name (e.g. Maya)";
+   nameInput.setAttribute('aria-label', "Child's name");
+   nameInput.value = progress.getChildName();
+
+   const saveName = (silentIfUnchanged) => {
+    const prev = progress.getChildName();
+    const saved = progress.setChildName(nameInput.value);
+    nameInput.value = saved;
+    if(Playroom.dashboard && typeof Playroom.dashboard.refreshLines === 'function'){
+     Playroom.dashboard.refreshLines();
+    }
+    if(prev !== saved){
+     needsDashboardRefresh = true;
+     renderRows();
+     setMsg(saved ? `Greeting updated for ${progress.getSpokenName()}!` : 'Child name cleared.', true);
+    }else if(!silentIfUnchanged){
+     setMsg(saved ? `Saved as ${progress.getSpokenName()}.` : 'Enter a name to personalize the home screen.', true);
+    }
+   };
+
+   nameInput.addEventListener('keydown', e => {
+    if(e.key === 'Enter'){
+     e.preventDefault();
+     saveName(false);
+    }
+   });
+   nameInput.addEventListener('blur', () => saveName(true));
+
+   const nameActions = document.createElement('div');
+   nameActions.className = 'row-actions';
+   const saveBtn = document.createElement('button');
+   saveBtn.textContent = 'Save name';
+   saveBtn.onclick = () => saveName(false);
+   const clearBtn = document.createElement('button');
+   clearBtn.textContent = 'Clear';
+   clearBtn.onclick = () => {
+    nameInput.value = '';
+    saveName(false);
+   };
+   nameActions.append(saveBtn, clearBtn);
+   nameRow.append(nameInput, nameActions);
+   persSec.append(nameRow);
+  }
+
+  /* Recordings backup & restore */
+  const backupRow = document.createElement('div');
+  backupRow.className = 'row';
+  const backupLabel = document.createElement('span');
+  backupLabel.textContent = 'Voice recordings backup';
+  const backupActions = document.createElement('div');
+  backupActions.className = 'row-actions';
+
+  const exportBtn = document.createElement('button');
+  exportBtn.textContent = 'Backup recordings';
+  exportBtn.onclick = async () => {
+   try{
+    const n = await exportVoices();
+    setMsg(n ? `Downloaded backup (${n} recording${n === 1 ? '' : 's'}).` : 'Downloaded backup (0 recordings saved yet).', true);
+   }catch(e){
+    setMsg('Could not export voice backup.');
+   }
+  };
+
+  const fileInput = document.createElement('input');
+  fileInput.type = 'file';
+  fileInput.accept = '.json,application/json';
+  fileInput.hidden = true;
+  fileInput.onchange = async () => {
+   const file = fileInput.files && fileInput.files[0];
+   fileInput.value = '';
+   if(!file) return;
+   try{
+    const text = await file.text();
+    const n = await importVoices(text);
+    renderRows();
+    setMsg(`Restored ${n} recording${n === 1 ? '' : 's'}!`, true);
+   }catch(e){
+    setMsg('Could not restore that file. Pick a Little Playroom backup JSON.');
+   }
+  };
+
+  const importBtn = document.createElement('button');
+  importBtn.textContent = 'Restore recordings';
+  importBtn.onclick = () => fileInput.click();
+
+  backupActions.append(exportBtn, importBtn, fileInput);
+  backupRow.append(backupLabel, backupActions);
+  persSec.append(backupRow);
+  settingsBox.append(persSec);
+
+  /* 2. Game Shelf Rotation & Per-Game Reset */
+  if(progress && Array.isArray(Playroom.games) && Playroom.games.length){
+   const shelfSec = document.createElement('section');
+   shelfSec.className = 'section';
+
+   const shelfHead = document.createElement('div');
+   shelfHead.className = 'section-head';
+   const shelfTitle = document.createElement('h2');
+   shelfTitle.textContent = 'Game Shelf & Progress';
+   const visibleCount = Playroom.games.filter(g => !progress.isGameHidden(g.id)).length;
+   const shelfBadge = document.createElement('span');
+   shelfBadge.className = 'badge';
+   shelfBadge.textContent = `${visibleCount} / ${Playroom.games.length} shown`;
+   shelfHead.append(shelfTitle, shelfBadge);
+   shelfSec.append(shelfHead);
+
+   for(const game of Playroom.games){
+    const r = document.createElement('div');
+    r.className = 'row shelf-row';
+
+    const label = document.createElement('label');
+    label.className = 'shelf-toggle';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !progress.isGameHidden(game.id);
+    cb.onchange = () => {
+     const currentlyShown = Playroom.games.filter(g => !progress.isGameHidden(g.id)).length;
+     if(!cb.checked && currentlyShown <= 1){
+      cb.checked = true;
+      setMsg('Keep at least one game on the shelf.');
+      return;
+     }
+     progress.setGameHidden(game.id, !cb.checked);
+     needsDashboardRefresh = true;
+     setMsg(
+      cb.checked
+       ? `${game.title} is back on the shelf with a NEW! ribbon.`
+       : `${game.title} is hidden from the shelf.`,
+      true
+     );
+     renderSettings();
+    };
+    const titleSpan = document.createElement('span');
+    titleSpan.textContent = game.title;
+    label.append(cb, titleSpan);
+
+    const actions = document.createElement('div');
+    actions.className = 'row-actions';
+
+    const hasNew = progress.hasBadge(game.id);
+    const newBtn = document.createElement('button');
+    newBtn.className = 'pill-btn' + (hasNew ? ' active' : '');
+    newBtn.textContent = 'NEW!: ' + (hasNew ? 'on' : 'off');
+    newBtn.onclick = () => {
+     progress.setBadge(game.id, !progress.hasBadge(game.id));
+     needsDashboardRefresh = true;
+     renderSettings();
+    };
+
+    const resetBtn = document.createElement('button');
+    resetBtn.textContent = 'Reset';
+    let armed = false;
+    resetBtn.onclick = () => {
+     if(!armed){
+      armed = true;
+      resetBtn.textContent = 'Confirm reset?';
+      resetBtn.className = 'danger';
+      clearTimeout(resetConfirmTimers[game.id]);
+      resetConfirmTimers[game.id] = setTimeout(() => {
+       armed = false;
+       resetBtn.textContent = 'Reset';
+       resetBtn.className = '';
+      }, 3500);
+      return;
+     }
+     clearTimeout(resetConfirmTimers[game.id]);
+     delete resetConfirmTimers[game.id];
+     armed = false;
+     progress.resetGame(game.id);
+     if(Playroom.getActiveGameId && Playroom.getActiveGameId() === game.id){
+      needsDashboardRefresh = true;
+     }
+     resetBtn.textContent = 'Reset';
+     resetBtn.className = '';
+     setMsg(`Reset ${game.title} progress.`, true);
+    };
+
+    actions.append(newBtn, resetBtn);
+    r.append(label, actions);
+    shelfSec.append(r);
+   }
+   settingsBox.append(shelfSec);
+  }
+ }
 
  function renderRows(){
   rowsBox.innerHTML = '';
@@ -296,9 +687,12 @@ Playroom.audio = {
  noise,
  snd,
  registerGroup,
+ setLine,
  hush,
  say,
  repeat,
+ exportVoices,
+ importVoices,
  has: fullKey => Object.prototype.hasOwnProperty.call(linesMap, fullKey),
  initPanel,
  getLast: () => last
