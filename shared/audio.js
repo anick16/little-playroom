@@ -151,7 +151,80 @@ function setLine(fullKey, text){
  }
 }
 
+const VOICE_PREF_KEY = 'lp-tts-voice';
+let preferredVoiceURI = '';
+let clauseTimer = null;
+try{ preferredVoiceURI = localStorage.getItem(VOICE_PREF_KEY) || ''; }catch(e){}
+
+const NOVELTY_VOICE_RE = /\b(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Eddy|Eloquence|Flo|Fred|Good News|Grandma|Grandpa|Hysterical|Jester|Junior|Kathy|Organ|Pipe Organ|Princess|Ralph|Reed|Rocko|Sandy|Shelley|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/i;
+const HIGH_QUALITY_RE = /\b(Premium|Enhanced|Natural|Neural|Siri)\b|Google US|Google UK/i;
+
+function scoreVoice(voice){
+ if(!voice || !/^en/i.test(voice.lang || '')) return -999;
+ const name = voice.name || '';
+ if(NOVELTY_VOICE_RE.test(name)) return -100;
+ let score = 0;
+ if(/Premium/i.test(name)) score += 130;
+ else if(/Natural|Neural/i.test(name)) score += 125;
+ else if(/Siri/i.test(name)) score += 115;
+ else if(/Enhanced/i.test(name)) score += 105;
+ else if(/Google US English/i.test(name)) score += 90;
+ else if(/Google UK English Female/i.test(name)) score += 84;
+ else if(/Google/i.test(name)) score += 72;
+
+ // Warm, child-friendly named voices across iOS, macOS, Windows/Edge, Android
+ if(/\b(Ana|Zoe|Ava|Aria|Jenny)\b/i.test(name)) score += 38;
+ else if(/\b(Nicky|Emma|Allison|Matilda|Serena|Sonia|Libby|Clara|Moira|Tessa)\b/i.test(name)) score += 28;
+ else if(/\b(Karen|Victoria|Martha|Joelle|Stephanie)\b/i.test(name)) score += 18;
+ else if(/\bSamantha\b/i.test(name)) score += 12;
+
+ // Accent preference (US/CA/GB/AU)
+ const lang = (voice.lang || '').toLowerCase();
+ if(lang === 'en-us') score += 20;
+ else if(lang === 'en-ca' || lang === 'en-gb' || lang === 'en-au') score += 14;
+ else score += 6;
+
+ if(voice.default) score += 4;
+ return score;
+}
+
+function getEnglishVoices(){
+ const all = cachedVoices.length ? cachedVoices : loadVoices();
+ return all
+  .filter(v => v && /^en/i.test(v.lang || ''))
+  .slice()
+  .sort((a, b) => scoreVoice(b) - scoreVoice(a) || (a.name || '').localeCompare(b.name || ''));
+}
+
+function pickVoice(){
+ const list = getEnglishVoices();
+ if(!list.length) return null;
+ if(preferredVoiceURI){
+  const exact = list.find(v => v.voiceURI === preferredVoiceURI || v.name === preferredVoiceURI);
+  if(exact) return exact;
+ }
+ return list[0] || null;
+}
+
+function setPreferredVoice(uri){
+ preferredVoiceURI = uri || '';
+ try{
+  if(preferredVoiceURI) localStorage.setItem(VOICE_PREF_KEY, preferredVoiceURI);
+  else localStorage.removeItem(VOICE_PREF_KEY);
+ }catch(e){}
+}
+
+function splitClauses(text){
+ const clean = String(text || '').replace(/\s+/g, ' ').trim();
+ if(!clean) return [];
+ const parts = clean.match(/[^.!?]+[.!?]*/g);
+ if(!parts) return [clean];
+ return parts.map(p => p.trim()).filter(Boolean);
+}
+
 function hush(){
+ clearTimeout(clauseTimer);
+ clauseTimer = null;
  try{ playing && playing.stop(); }catch(e){}
  playing = null;
  if('speechSynthesis' in window){
@@ -163,20 +236,44 @@ function hush(){
  }
 }
 
-function speakRaw(text){
+function speakRaw(text, token){
  if(!text || !('speechSynthesis' in window)) return;
- const u = new SpeechSynthesisUtterance(text);
- u.lang = 'en-US';
- u.rate = .92;
- u.pitch = 1.15;
- const all = cachedVoices.length ? cachedVoices : loadVoices();
- const v = all.filter(voice => /^en/.test(voice.lang));
- u.voice = v.find(voice => /Samantha|Karen|Google US/.test(voice.name)) || v[0] || null;
- try{ speechSynthesis.speak(u); }catch(e){}
+ const clauses = splitClauses(text);
+ if(!clauses.length) return;
+ const chosen = pickVoice();
+ const hiQual = !!(chosen && HIGH_QUALITY_RE.test(chosen.name || ''));
+ const myToken = token !== undefined ? token : sayNo;
+
+ function speakNext(idx){
+  if(myToken !== sayNo || idx >= clauses.length) return;
+  const part = clauses[idx];
+  const u = new SpeechSynthesisUtterance(part);
+  u.lang = (chosen && chosen.lang) || 'en-US';
+  if(chosen) u.voice = chosen;
+
+  const isExclaim = /!$/.test(part);
+  const isQuestion = /\?$/.test(part);
+  // Avoid heavy pitch-shifting on neural/enhanced voices (prevents metallic artifacts)
+  const baseRate = hiQual ? 0.98 : 0.96;
+  const basePitch = hiQual ? 1.0 : 1.04;
+  u.rate = Math.max(0.85, Math.min(1.08, baseRate + (isExclaim ? 0.02 : isQuestion ? -0.02 : 0)));
+  u.pitch = Math.max(0.95, Math.min(1.12, basePitch + (isExclaim ? (hiQual ? 0.01 : 0.04) : 0)));
+
+  if(idx + 1 < clauses.length){
+   u.onend = () => {
+    if(myToken !== sayNo) return;
+    clauseTimer = setTimeout(() => speakNext(idx + 1), 130);
+   };
+   u.onerror = () => {};
+  }
+  try{ speechSynthesis.speak(u); }catch(e){}
+ }
+
+ speakNext(0);
 }
 
-function robot(fullKey){
- speakRaw(linesMap[fullKey]);
+function robot(fullKey, token){
+ speakRaw(linesMap[fullKey], token);
 }
 
 async function say(fullKey, force){
@@ -200,7 +297,7 @@ async function say(fullKey, force){
    }catch(e){}
   }
  }
- robot(fullKey);
+ robot(fullKey, n);
 }
 
 function sayText(text, force){
@@ -208,8 +305,8 @@ function sayText(text, force){
  lastText = text;
  if(!voiceOn && !force) return;
  hush();
- ++sayNo;
- speakRaw(text);
+ const n = ++sayNo;
+ speakRaw(text, n);
 }
 
 function repeat(){
@@ -604,6 +701,61 @@ function initPanel(){
    persSec.append(nameRow);
   }
 
+  /* Default spoken voice selector & preview */
+  if('speechSynthesis' in window){
+   loadVoices();
+   const voices = getEnglishVoices().filter(v => scoreVoice(v) > -50);
+   const autoVoice = voices[0] || null;
+   const voiceRow = document.createElement('div');
+   voiceRow.className = 'row';
+   const voiceSelect = document.createElement('select');
+   voiceSelect.className = 'voice-select';
+   voiceSelect.setAttribute('aria-label', 'Default spoken voice');
+
+   const autoOpt = document.createElement('option');
+   autoOpt.value = '';
+   autoOpt.textContent = autoVoice
+    ? `Auto (${autoVoice.name})`
+    : 'Auto (best available voice)';
+   voiceSelect.append(autoOpt);
+
+   voices.forEach(v => {
+    const opt = document.createElement('option');
+    opt.value = v.voiceURI || v.name;
+    opt.textContent = `${v.name} (${v.lang})`;
+    voiceSelect.append(opt);
+   });
+   voiceSelect.value = preferredVoiceURI;
+   if(voiceSelect.value !== preferredVoiceURI) voiceSelect.value = '';
+
+   voiceSelect.onchange = () => {
+    setPreferredVoice(voiceSelect.value);
+    const picked = pickVoice();
+    setMsg(picked ? `Default voice set to ${picked.name}.` : 'Default voice set to Auto.', true);
+   };
+
+   const voiceActions = document.createElement('div');
+   voiceActions.className = 'row-actions';
+   const testBtn = document.createElement('button');
+   testBtn.textContent = 'Test voice';
+   testBtn.onclick = () => {
+    unlock();
+    const spokenName = progress ? progress.getSpokenName() : '';
+    const sample = spokenName
+     ? `Hi ${spokenName}! Welcome to Little Playroom! What do you want to play?`
+     : 'Hi there! Welcome to Little Playroom! What do you want to play?';
+    sayText(sample, true);
+   };
+   voiceActions.append(testBtn);
+   voiceRow.append(voiceSelect, voiceActions);
+   persSec.append(voiceRow);
+
+   const tip = document.createElement('p');
+   tip.className = 'voice-tip';
+   tip.textContent = 'Tip for iPhone/iPad: for a warmer offline voice, download an Enhanced or Premium English voice in Settings \u2192 Accessibility \u2192 Spoken Content \u2192 Voices.';
+   persSec.append(tip);
+  }
+
   /* Recordings backup & restore */
   const backupRow = document.createElement('div');
   backupRow.className = 'row';
@@ -987,6 +1139,9 @@ Playroom.audio = {
  isKidRecording,
  exportVoices,
  importVoices,
+ getEnglishVoices,
+ pickVoice,
+ setPreferredVoice,
  has: fullKey => Object.prototype.hasOwnProperty.call(linesMap, fullKey),
  initPanel,
  getLast: () => last
