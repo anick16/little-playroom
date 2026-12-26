@@ -110,6 +110,27 @@ const RECIPE = {
  cupcake: { add: ['flour', 'sugar', 'egg', 'butter'], mix: '#F9DF9B', steps: ['add', 'stir', 'oven', 'frost', 'tops', 'feed'], tops: ['sprink', 'cherry', 'star', 'heart', 'choc', 'straw'] }
 };
 
+const TOP_NAMES = {
+ cheese: ['cheese', 'cheeses'],
+ tomato: ['tomato', 'tomatoes'],
+ mush: ['mushroom', 'mushrooms'],
+ pepper: ['pepper', 'peppers'],
+ olive: ['olive', 'olives'],
+ basil: ['basil leaf', 'basil leaves'],
+ syrup: ['syrup', 'syrups'],
+ butter: ['butter pat', 'butter pats'],
+ straw: ['strawberry', 'strawberries'],
+ blue: ['blueberry', 'blueberries'],
+ banana: ['banana slice', 'banana slices'],
+ cream: ['cream swirl', 'cream swirls'],
+ sprink: ['sprinkle', 'sprinkles'],
+ cherry: ['cherry', 'cherries'],
+ star: ['star', 'stars'],
+ heart: ['heart', 'hearts'],
+ choc: ['chocolate chip', 'chocolate chips']
+};
+const COUNT_WORDS = ['One!', 'Two!', 'Three!', 'Four!', 'Five!'];
+
 const SPOTS = [[-62, -50], [62, -34], [-34, 64], [66, 68]];
 
 const MENU = [
@@ -482,6 +503,62 @@ function mount(gameCtx){
    G(stage, dish.type === 'pizza' ? board : plate);
    const f = G(stage, food(dish));
    dish.tops = [];
+
+   /* Build a gentle 2-topping spoken counting order for Bear/Bunny/Frog */
+   const custList = Playroom.characters.list || [];
+   const custObj = custList[lastFace] || { name: 'Bear' };
+   const custName = custObj.name || 'Bear';
+   const pool = RECIPE[dish.type].tops.slice().sort(() => Math.random() - .5);
+   const order = [
+    { key: pool[0], need: Math.random() < .5 ? 2 : 3, got: 0 },
+    { key: pool[1], need: Math.random() < .5 ? 2 : 3, got: 0 }
+   ];
+   let orderComplete = false;
+   const reqPhrase = r => `${r.need} ${(TOP_NAMES[r.key] && TOP_NAMES[r.key][r.need === 1 ? 0 : 1]) || r.key}`;
+   const orderText = `${custName} wants ${reqPhrase(order[0])} and ${reqPhrase(order[1])}!`;
+   const orderG = G(stage, '');
+   const speakOrder = () => {
+    if(Playroom.audio && Playroom.audio.sayText) Playroom.audio.sayText(orderText, true);
+    else say('tops', true);
+   };
+   const renderOrder = () => {
+    const bx = view.W >= 860 ? 225 : 0;
+    const by = -view.cy + (view.W >= 860 ? 112 : 128);
+    const w = 236, h = 76;
+    const itemsHtml = order.map((r, i) => {
+     const ix = i === 0 ? -56 : 56;
+     const done = r.got >= r.need;
+     return `<g transform="translate(${ix} 0)">
+      <circle cx="-18" r="22" fill="${done ? '#DFF5E3' : '#FFF4D6'}" stroke="${done ? '#3FA34D' : '#E8B84B'}" stroke-width="2.5"/>
+      <g transform="translate(-18 0) scale(.42)">${TOPSVG(r.key)}</g>
+      ${done
+       ? `<circle cx="19" cy="0" r="15" fill="#3FA34D"/><path d="M12 0l5 5 9-10" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
+       : `<text x="19" y="7" text-anchor="middle" font-size="18" font-weight="900" fill="#34508F" style="font-family:inherit">${r.got}/${r.need}</text>`}
+     </g>`;
+    }).join('');
+    orderG.innerHTML =
+     `<g style="cursor:pointer">
+      <rect x="${-w / 2}" y="${-h / 2 + 4}" width="${w}" height="${h}" rx="38" fill="#1E3266" opacity=".24"/>
+      <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="38" fill="#FFFDF5" stroke="${orderComplete ? '#3FA34D' : '#FFCF33'}" stroke-width="4.5"/>
+      <line x1="0" y1="-22" x2="0" y2="22" stroke="#E5DEC9" stroke-width="2.5"/>
+      ${itemsHtml}
+      ${orderComplete ? `<g transform="translate(${w / 2 - 14} ${-h / 2 + 12}) scale(.42)">${ART.star}</g>` : ''}
+     </g>`;
+    put(orderG, bx, by);
+    orderG.btnRepeat = true;
+    orderG.btn = speakOrder;
+   };
+   const popCount = (x, y, n) => {
+    const cg = G(fx, `<g pointer-events="none"><circle r="24" fill="#FFCF33" stroke="#fff" stroke-width="3.5"/><text y="9" text-anchor="middle" font-size="25" font-weight="900" fill="#34508F" style="font-family:inherit">${n}</text></g>`, x, y, .5);
+    cg.setAttribute('pointer-events', 'none');
+    tween(760, u => {
+     put(cg, x, y - u * 52, u < .25 ? .5 + u * 2.4 : 1.1 - u * .25);
+     cg.setAttribute('opacity', (1 - u * u).toFixed(2));
+    }, () => cg.remove());
+   };
+   renderOrder();
+   later(speakOrder, 350);
+
    const items = setTray(RECIPE[dish.type].tops, { art: TOPSVG });
    const S = dish.type === 'pizza' ? .95 : dish.type === 'pancake' ? .85 : .75;
    const it = dragger({
@@ -505,6 +582,33 @@ function mount(gameCtx){
       f.innerHTML = food(dish);
       snd.plop();
       burst(p.x, p.y, undefined, 6);
+
+      /* Check spoken counting order progress (free silly toppings always allowed!) */
+      const req = order.find(o => o.key === g.key && o.got < o.need);
+      if(req){
+       req.got++;
+       popCount(p.x, p.y - 24, req.got);
+       const cw = COUNT_WORDS[req.got - 1] || (req.got + '!');
+       if(Playroom.audio && Playroom.audio.sayText) Playroom.audio.sayText(cw, true);
+       renderOrder();
+       if(!orderComplete && order.every(o => o.got >= o.need)){
+        orderComplete = true;
+        dish.orderStar = true;
+        renderOrder();
+        snd.yay();
+        chew();
+        burst(orderG.p.x, orderG.p.y, ['#FFCF33', '#3FA34D', '#F0507E', '#fff'], 14);
+        if(Playroom.progress){
+         Playroom.progress.unlock('kitchen:chef_order');
+         Playroom.progress.unlock('kitchen:' + dish.type, { orderStar: true });
+        }
+        later(() => {
+         if(Playroom.audio && Playroom.audio.sayText){
+          Playroom.audio.sayText('Yay! You earned a Chef Star! Add more toppings or tap green!', true);
+         }
+        }, 420);
+       }
+      }
       showOK(() => {
        snd.yay();
        next();
@@ -512,8 +616,8 @@ function mount(gameCtx){
      });
     }
    });
-   it.say = 'tops';
-   it.layout = () => positionOK();
+   it.say = null;
+   it.layout = () => { positionOK(); renderOrder(); };
    it.hint = () => dish.tops.length ? [[view.W / 2 - 82, view.ty - 165]] : [[items[1].p.x, view.ty], [A.x, A.y]];
    return it;
   },
@@ -647,7 +751,7 @@ function mount(gameCtx){
   activeHintReset = () => { stepScreen.hint = null; };
   setScreen(stepScreen);
   drawPips(steps, si);
-  say(stepScreen.say);
+  if(stepScreen.say) say(stepScreen.say);
   idle();
  }
 

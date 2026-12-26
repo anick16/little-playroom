@@ -61,7 +61,32 @@ const HATS = {
   '<path d="M-44 6Q-28-56 10-86Q0-48 44 6z" fill="#8854D0" stroke="#4B2685" stroke-width="4" stroke-linejoin="round"/>' +
   '<path d="M-12-26l4 9 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z" fill="#FFCF33"/>' +
   '<circle cx="14" cy="-48" r="5" fill="#FFCF33"/>' +
-  '<circle cx="-20" cy="-6" r="4" fill="#FFCF33"/>'
+  '<circle cx="-20" cy="-6" r="4" fill="#FFCF33"/>',
+ /* Cross-game unlockable Space & Ocean hats */
+ astro:
+  '<ellipse cx="0" cy="14" rx="74" ry="16" fill="#E6EEF7" stroke="#8FA5C4" stroke-width="4"/>' +
+  '<path d="M-66 12Q-72-78 0-80T66 12z" fill="#BCE8FF" fill-opacity=".35" stroke="#D9F2FF" stroke-width="6"/>' +
+  '<path d="M-42 -34q14-24 34-22" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" opacity=".78"/>' +
+  '<rect x="-66" y="4" width="132" height="12" rx="6" fill="#FFCF33" stroke="#D99B16" stroke-width="2.5"/>',
+ antenna:
+  '<path d="M-56 12Q0 -16 56 12" fill="none" stroke="#57D1A4" stroke-width="11" stroke-linecap="round"/>' +
+  '<path d="M-26 -2L-42 -48M26 -2L42 -48" stroke="#309E77" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+  '<circle cx="-42" cy="-52" r="13" fill="#FFE047" stroke="#D99B16" stroke-width="3"/>' +
+  '<circle cx="42" cy="-52" r="13" fill="#FFE047" stroke="#D99B16" stroke-width="3"/>' +
+  '<circle cx="-45" cy="-56" r="4" fill="#fff"/><circle cx="39" cy="-56" r="4" fill="#fff"/>',
+ lantern:
+  '<path d="M-54 12Q-50 -36 0 -38T54 12z" fill="#2A4663" stroke="#182B40" stroke-width="4"/>' +
+  '<path d="M8 -32Q38 -74 62 -36" fill="none" stroke="#85C7E8" stroke-width="5" stroke-linecap="round"/>' +
+  '<circle cx="62" cy="-34" r="18" fill="#FFF199" opacity=".55"/>' +
+  '<circle cx="62" cy="-34" r="11" fill="#FFF6A8" stroke="#FFBC26" stroke-width="3"/>' +
+  '<circle cx="59" cy="-37" r="3" fill="#fff"/>',
+ coral:
+  '<path d="M-56 12L-48 -28Q-38 -12 -32 -4L-18 -54L-4 -10L12 -46L22 -6L42 -36L52 12z" fill="#FF789B" stroke="#C43B64" stroke-width="3.5" stroke-linejoin="round"/>' +
+  '<circle cx="-48" cy="-30" r="7" fill="#FFAE42"/>' +
+  '<circle cx="-18" cy="-56" r="8" fill="#FFE047"/>' +
+  '<circle cx="12" cy="-48" r="7" fill="#5CE1A8"/>' +
+  '<circle cx="42" cy="-38" r="7" fill="#78B8FF"/>' +
+  '<circle cx="0" cy="4" r="8" fill="#FFFFFF" stroke="#E0C8FF" stroke-width="2.5"/>'
 };
 
 /* ===== Glasses (anchored at eye line: y = -92, lenses at x = ±32) ===== */
@@ -90,7 +115,14 @@ const GLASSES = {
   '<path d="M-12-2h24" stroke="#8F5BC9" stroke-width="7" stroke-linecap="round"/>' +
   '<path d="M-68-18L-44-14Q-10-14-10 4Q-10 20-34 20Q-58 20-58-2z" fill="#DFC5FA" fill-opacity=".55" stroke="#8F5BC9" stroke-width="6" stroke-linejoin="round"/>' +
   '<path d="M68-18L44-14Q10-14 10 4Q10 20 34 20Q58 20 58-2z" fill="#DFC5FA" fill-opacity=".55" stroke="#8F5BC9" stroke-width="6" stroke-linejoin="round"/>' +
-  '<circle cx="-58" cy="-12" r="4" fill="#FFCF33"/><circle cx="58" cy="-12" r="4" fill="#FFCF33"/>'
+  '<circle cx="-58" cy="-12" r="4" fill="#FFCF33"/><circle cx="58" cy="-12" r="4" fill="#FFCF33"/>',
+ /* Cross-game unlockable Ocean glasses */
+ scuba:
+  '<path d="M58 -2H72V-52" fill="none" stroke="#FF7A2F" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '<circle cx="72" cy="-54" r="6" fill="#FFCF33"/>' +
+  '<path d="M-58 -22Q0 -30 58 -22Q64 2 56 22Q28 32 8 18Q0 10 -8 18Q-28 32 -56 22Q-64 2 -58 -22z" fill="#FFCF33" stroke="#C98A00" stroke-width="4.5" stroke-linejoin="round"/>' +
+  '<path d="M-48 -14Q0 -20 48 -14Q52 2 46 14Q24 22 6 10Q0 4 -6 10Q-24 22 -46 14Q-52 2 -48 -14z" fill="#8FE8FF" fill-opacity=".62" stroke="#2D96B8" stroke-width="3"/>' +
+  '<path d="M-36 -6l12 12M18 -6l12 12" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".65"/>'
 };
 
 /* ===== Outfits (anchored over bib region: x ~ -76..76, y ~ -22..16) ===== */
@@ -128,8 +160,57 @@ const OUTFITS = {
   '<g transform="translate(-22 6)"><circle r="11" fill="#fff"/><circle r="4.5" fill="#F0507E"/></g>' +
   '<g transform="translate(0 10)"><circle r="11" fill="#FFCF33"/><circle r="4.5" fill="#fff"/></g>' +
   '<g transform="translate(22 6)"><circle r="11" fill="#B6D8FF"/><circle r="4.5" fill="#FFCF33"/></g>' +
-  '<g transform="translate(44 -4)"><circle r="11" fill="#F0507E"/><circle r="4.5" fill="#fff"/></g>'
+  '<g transform="translate(44 -4)"><circle r="11" fill="#F0507E"/><circle r="4.5" fill="#fff"/></g>',
+ /* Cross-game unlockable Space & Ocean outfits */
+ jetpack:
+  '<rect x="-78" y="-12" width="22" height="32" rx="8" fill="#D9E2EC" stroke="#6E82A3" stroke-width="3"/>' +
+  '<rect x="56" y="-12" width="22" height="32" rx="8" fill="#D9E2EC" stroke="#6E82A3" stroke-width="3"/>' +
+  '<path d="M-74 20L-67 34L-60 20zM60 20L67 34L74 20z" fill="#FF9A3C"/>' +
+  '<path d="M-68 16Q-62-18 0-18T68 16z" fill="#E5432D" stroke="#A62B1A" stroke-width="3"/>' +
+  '<rect x="-42" y="-18" width="14" height="34" rx="5" fill="#D9E2EC"/>' +
+  '<rect x="28" y="-18" width="14" height="34" rx="5" fill="#D9E2EC"/>' +
+  '<circle cx="0" cy="-2" r="9" fill="#FFCF33"/>',
+ saturn_belt:
+  '<path d="M-76 16Q-72-18 0-18T76 16z" fill="#23316B" stroke="#121A42" stroke-width="3"/>' +
+  '<ellipse cx="0" cy="0" rx="58" ry="12" fill="none" stroke="#F5D993" stroke-width="7" transform="rotate(-12)"/>' +
+  '<circle cx="0" cy="0" r="14" fill="#EBD196" stroke="#C9963D" stroke-width="2.5"/>' +
+  '<circle cx="-38" cy="-8" r="3" fill="#fff"/><circle cx="38" cy="-6" r="3" fill="#FFE047"/>',
+ mermaid:
+  '<path d="M-76 16Q-72-18 0-18T76 16z" fill="#46D6C4" stroke="#1E8C84" stroke-width="3"/>' +
+  '<path d="M-54 4q10-12 20 0t20 0 20 0 20 0 20 0" fill="none" stroke="#B580F5" stroke-width="5" stroke-linecap="round"/>' +
+  '<path d="M-40 14q10-10 20 0t20 0 20 0 20 0" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity=".8"/>' +
+  '<path d="M-12 -10Q0 -22 12 -10Q0 0 -12 -10z" fill="#FF85B3" stroke="#fff" stroke-width="2"/>'
 };
+
+/* Cross-game unlock rules */
+const CLASSIC_KEYS = {
+ hat: ['crown', 'party', 'bow', 'flowers', 'sunhat', 'wizard'],
+ glasses: ['hearts', 'stars', 'round', 'sun', 'cat'],
+ outfit: ['dress', 'cape', 'bowtie', 'rainbow', 'overalls', 'lei']
+};
+const THEMED_KEYS = {
+ hat: ['astro', 'antenna', 'lantern', 'coral'],
+ glasses: ['scuba'],
+ outfit: ['jetpack', 'saturn_belt', 'mermaid']
+};
+const UNLOCK_RULES = {
+ astro:       { game: 'space', check: p => p.countTreasures('space:') >= 1, hint: 'Play Space Explorer to unlock the Astronaut Helmet!' },
+ antenna:     { game: 'space', check: p => p.countTreasures('space:') >= 2 || p.hasTreasure('space:custom'), hint: 'Collect 2 Space stickers or build My Planet to unlock Alien Antennas!' },
+ jetpack:     { game: 'space', check: p => p.countTreasures('space:') >= 1, hint: 'Play Space Explorer to unlock the Rocket Jetpack!' },
+ saturn_belt: { game: 'space', check: p => p.countTreasures('space:') >= 2 || p.hasTreasure('space:saturn'), hint: 'Visit Saturn or collect 2 Space stickers to unlock the Saturn Belt!' },
+ coral:       { game: 'ocean', check: p => p.countTreasures('ocean:') >= 1, hint: 'Play Ocean Dive to unlock the Coral Crown!' },
+ scuba:       { game: 'ocean', check: p => p.countTreasures('ocean:') >= 1, hint: 'Play Ocean Dive to unlock the Scuba Mask!' },
+ lantern:     { game: 'ocean', check: p => p.countTreasures('ocean:') >= 2 || p.hasTreasure('ocean:anglerfish'), hint: 'Find 2 Ocean friends or the Anglerfish to unlock the Glow-Lantern Hat!' },
+ mermaid:     { game: 'ocean', check: p => p.countTreasures('ocean:') >= 2, hint: 'Discover 2 Ocean friends to unlock the Mermaid Outfit!' }
+};
+const LOCK_ICON = '<g transform="translate(26 -26)"><circle r="15" fill="#5A668A" stroke="#fff" stroke-width="2.5"/><path d="M-5 -1v-4a5 5 0 0 1 10 0v4" fill="none" stroke="#fff" stroke-width="2.5"/><rect x="-7" y="-1" width="14" height="10" rx="2.5" fill="#FFCF33"/></g>';
+function isUnlocked(key){
+ const rule = UNLOCK_RULES[key];
+ if(!rule) return true;
+ if(!Playroom.progress) return false;
+ Playroom.progress.syncFromSaves && Playroom.progress.syncFromSaves();
+ return !!rule.check(Playroom.progress);
+}
 
 /* ===== Stickers (placed freely around the animal/mirror) ===== */
 const STICKERS = {
@@ -233,7 +314,7 @@ function mount(gameCtx){
   ).join('');
  }
 
- function makeEquipStep({ sayKey, itemsObj, trayTransform, apply, burstY, hasEquipped }){
+ function makeEquipStep({ category, sayKey, itemsObj, trayTransform, apply, burstY, hasEquipped }){
   stage.innerHTML = '';
   counterLineY = PET_Y;
   ctx.layout();
@@ -241,17 +322,84 @@ function mount(gameCtx){
   const petG = G(stage, drawDressedPet(false), 0, PET_Y, PET_S);
   G(stage, drawStickersHtml(), 0, 0, 1);
 
-  const keys = Object.keys(itemsObj);
-  const items = setTray(keys, {
-   art: k => `<g transform="${trayTransform}">${itemsObj[k]}</g>`
-  });
+  const classicList = CLASSIC_KEYS[category] || Object.keys(itemsObj);
+  const themedList = THEMED_KEYS[category] || [];
+  let activeTab = 'classic';
+  let items = [];
+  const tabG = G(stage, '');
+
+  function renderTray(){
+   const keys = activeTab === 'themed' ? themedList : classicList;
+   items = setTray(keys, {
+    art: k => {
+     const ok = isUnlocked(k);
+     const raw = `<g transform="${trayTransform}" opacity="${ok ? 1 : .3}">${itemsObj[k]}</g>`;
+     return ok ? raw : (raw + LOCK_ICON);
+    }
+   });
+   if(activeTab === 'themed'){
+    items.forEach(g => {
+     if(isUnlocked(g.key)){
+      const ring = document.createElementNS(Playroom.NS, 'circle');
+      ring.setAttribute('r', '60');
+      ring.setAttribute('fill', 'none');
+      ring.setAttribute('stroke', '#FFCF33');
+      ring.setAttribute('stroke-width', '5');
+      g.appendChild(ring);
+     }
+    });
+   }
+  }
+
+  function renderTabs(){
+   if(!themedList.length){ tabG.innerHTML = ''; return; }
+   const y = view.ty - 92;
+   const anyUnlocked = themedList.some(k => isUnlocked(k));
+   const tabs = [
+    { id: 'classic', label: 'CLASSIC', x: -102 },
+    { id: 'themed', label: 'SPACE & OCEAN', x: 112 }
+   ];
+   tabG.innerHTML = '';
+   tabs.forEach(tb => {
+    const on = activeTab === tb.id;
+    const w = tb.id === 'themed' ? 210 : 160;
+    const g = G(
+     tabG,
+     `<rect x="${-w / 2}" y="-22" width="${w}" height="44" rx="22" fill="${on ? '#FFCF33' : '#fff'}" stroke="${on ? '#D99B16' : '#9B65C9'}" stroke-width="3.5"/>
+      <text y="6" text-anchor="middle" font-size="16" font-weight="900" fill="${on ? '#22304F' : '#5E3D85'}" style="font-family:inherit">${tb.label}</text>
+      ${tb.id === 'themed' && anyUnlocked ? `<circle cx="${w / 2 - 14}" cy="-14" r="8" fill="#3FA34D" stroke="#fff" stroke-width="2"/>` : ''}`,
+     tb.x,
+     y
+    );
+    g.style.cursor = 'pointer';
+    g.btnRepeat = true;
+    g.btn = () => {
+     if(activeTab !== tb.id){
+      activeTab = tb.id;
+      renderTabs();
+      renderTray();
+     }
+    };
+   });
+  }
+
+  renderTabs();
+  renderTray();
 
   if(hasEquipped()){
    showOK(() => { snd.yay(); next(); });
   }
 
   const it = dragger({
-   can: () => true,
+   can: g => {
+    if(isUnlocked(g.key)) return true;
+    const rule = UNLOCK_RULES[g.key];
+    snd.plop();
+    if(rule && Playroom.audio && Playroom.audio.sayText){
+     Playroom.audio.sayText(rule.hint, true);
+    }
+    return false;
+   },
    art: k => `<g transform="${trayTransform}">${itemsObj[k]}</g>`,
    hit: p => Math.hypot(p.x / 200, (p.y - 10) / 200) < 1,
    drop(g, _p, f){
@@ -269,20 +417,26 @@ function mount(gameCtx){
    }
   });
   it.say = sayKey;
-  it.layout = () => positionOK();
+  it.layout = () => { positionOK(); renderTabs(); };
   it.hint = () => hasEquipped()
    ? [[view.W / 2 - 82, view.ty - 165]]
-   : [[items[0].p.x, view.ty], [0, burstY]];
+   : (items.length ? [[items[0].p.x, view.ty], [0, burstY]] : null);
   return it;
  }
 
  const STEP = {
   hat(){
    return makeEquipStep({
+    category: 'hat',
     sayKey: 'hat',
     itemsObj: HATS,
     trayTransform: 'translate(0 18) scale(.62)',
-    apply: k => { pet.hat = k; },
+    apply: k => {
+     pet.hat = k;
+     if(Playroom.progress && Playroom.progress.setPilotHat && pet.char){
+      Playroom.progress.setPilotHat(pet.char.id, k);
+     }
+    },
     burstY: PET_Y - 148 * PET_S,
     hasEquipped: () => !!pet.hat
    });
@@ -290,6 +444,7 @@ function mount(gameCtx){
 
   glasses(){
    return makeEquipStep({
+    category: 'glasses',
     sayKey: 'glasses',
     itemsObj: GLASSES,
     trayTransform: 'scale(.7)',
@@ -301,6 +456,7 @@ function mount(gameCtx){
 
   outfit(){
    return makeEquipStep({
+    category: 'outfit',
     sayKey: 'outfit',
     itemsObj: OUTFITS,
     trayTransform: 'scale(.62)',
@@ -376,6 +532,28 @@ function mount(gameCtx){
    const petG = G(stage, drawDressedPet(false), 0, PET_Y - 12, PET_S * .92);
    G(stage, drawStickersHtml(), 0, -8, .88);
 
+   /* Optional toggle to wear chosen hat in Rocket & Submarine portholes */
+   const wearHatG = G(stage, '');
+   const renderWearHatToggle = () => {
+    wearHatG.innerHTML = '';
+    if(!pet.hat || !pet.char || (pet.char.id !== 'bunny' && pet.char.id !== 'frog') || !Playroom.progress || !Playroom.progress.getWearPilotHat) return;
+    const on = Playroom.progress.getWearPilotHat();
+    const g = G(
+     wearHatG,
+     `<rect x="-152" y="-22" width="304" height="44" rx="22" fill="${on ? '#3FA34D' : '#FFFFFF'}" stroke="${on ? '#FFE680' : '#9B65C9'}" stroke-width="3.5"/>
+      <text y="6" text-anchor="middle" font-size="14.5" font-weight="900" fill="${on ? '#FFFFFF' : '#5E3D85'}" style="font-family:inherit">WEAR IN ROCKET &amp; SUB: ${on ? 'ON' : 'OFF'}</text>`,
+     0,
+     -view.cy + 58
+    );
+    g.style.cursor = 'pointer';
+    g.btnRepeat = true;
+    g.btn = () => {
+     Playroom.progress.setWearPilotHat(!Playroom.progress.getWearPilotHat());
+     renderWearHatToggle();
+    };
+   };
+   renderWearHatToggle();
+
    let snapped = false;
    const btnY = Math.min(view.ty - 95, 228);
    let camBtn = big(CAMERA_BTN, 0, btnY, snap);
@@ -429,6 +607,7 @@ function mount(gameCtx){
      if(camBtn && camBtn.isConnected){
       put(camBtn, 0, Math.min(view.ty - 95, 228));
      }
+     renderWearHatToggle();
     },
     hint: () => snapped ? null : [[0, Math.min(view.ty - 95, 228)]],
     down(){
@@ -525,6 +704,9 @@ function unmount(){
  steps = null;
  activeHintReset = null;
 }
+
+/* Shared hats map so Space Explorer & Ocean Dive can render chosen hats in portholes */
+Playroom.dressUpArt = { hats: HATS };
 
 Playroom.register({
  id: 'dress-up',

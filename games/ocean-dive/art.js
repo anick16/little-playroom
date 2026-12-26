@@ -119,9 +119,17 @@ function pilotHeadSvg(pilot, scale = 1){
  return `<g transform="scale(${scale})"><ellipse cx="-16" cy="-26" rx="9" ry="18" fill="#F4EFF7"/><ellipse cx="16" cy="-26" rx="9" ry="18" fill="#F4EFF7"/><ellipse rx="28" ry="24" fill="#F4EFF7"/><circle cx="-10" cy="-4" r="4" fill="#2B2440"/><circle cx="10" cy="-4" r="4" fill="#2B2440"/></g>`;
 }
 
+function pilotHatOverlay(pilot){
+ if(!Playroom.progress || !Playroom.progress.getWearPilotHat || !Playroom.progress.getWearPilotHat()) return '';
+ const hatKey = Playroom.progress.getPilotHat ? Playroom.progress.getPilotHat(pilot) : null;
+ const hats = Playroom.dressUpArt && Playroom.dressUpArt.hats;
+ if(!hatKey || !hats || !hats[hatKey]) return '';
+ return `<g transform="translate(0 -148)">${hats[hatKey]}</g>`;
+}
+
 function submarineSvg(pilot, s = 1, headlightOn = false){
  const ch = Playroom.characters && Playroom.characters[pilot];
- const pilotArt = ch ? `<g transform="translate(0 15) scale(.24)">${ch.render(false)}</g>` : pilotHeadSvg(pilot, 0.25);
+ const pilotArt = ch ? `<g transform="translate(0 15) scale(.24)">${ch.render(false)}${pilotHatOverlay(pilot)}</g>` : pilotHeadSvg(pilot, 0.25);
  return `<g transform="scale(${s})">
   <g class="od-prop">
    <path d="M-74 0L-94 -18L-98 0L-94 18z" fill="#E5533D" stroke="#A62B1A" stroke-width="3" stroke-linejoin="round"/>
@@ -558,6 +566,52 @@ const CARD_ICON_SVG =
  `<g transform="translate(50 42) scale(.75)">${creatureSvg('clownfish', { glow: false })}</g>` +
  `<g transform="translate(-4 -4) scale(.92)">${submarineSvg('bunny', 1, false)}</g>`;
 
+/* ===== Daily Surprise Art ===== */
+function seaOtterSvg(){
+ return `<g>
+  <ellipse cx="-2" cy="14" rx="40" ry="18" fill="#9E6234" stroke="#5C3618" stroke-width="3.5"/>
+  <path d="M-36 16Q-52 8 -54 22Q-44 26 -30 22z" fill="#7D4B24" stroke="#5C3618" stroke-width="3"/>
+  <circle cx="28" cy="2" r="20" fill="#B57543" stroke="#5C3618" stroke-width="3.5"/>
+  <circle cx="18" cy="-14" r="7" fill="#9E6234" stroke="#5C3618" stroke-width="2.5"/>
+  <circle cx="38" cy="-12" r="7" fill="#9E6234" stroke="#5C3618" stroke-width="2.5"/>
+  <ellipse cx="28" cy="6" rx="12" ry="9" fill="#E8C7A2"/>
+  <circle cx="22" cy="0" r="3.2" fill="#22304F"/><circle cx="34" cy="0" r="3.2" fill="#22304F"/>
+  <ellipse cx="28" cy="5" rx="3.8" ry="2.6" fill="#5C3618"/>
+  <path d="M-10 8Q0 -14 14 8Q2 20 -10 8z" fill="#FF9EC0" stroke="#B85C83" stroke-width="3"/>
+  <circle cx="2" cy="4" r="5" fill="#FFF8FF"/>
+  <g transform="translate(-26 -14)">${STAR_SVG(9, '#FFE047')}</g>
+ </g>`;
+}
+
+function narwhalSvg(){
+ return `<g>
+  <path d="M40 -6L88 -26L46 4z" fill="#FFE047" stroke="#C99616" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M-42 6L-68 -14Q-58 6 -68 24Q-50 18 -42 6z" fill="#4BA8E6" stroke="#256CA1" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M-48 6Q-24 -28 24 -22Q50 -16 52 6Q46 28 -16 24Q-38 22 -48 6z" fill="#63C0F7" stroke="#256CA1" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M-18 22Q14 26 42 10Q18 14 -16 14z" fill="#E3F5FF"/>
+  <circle cx="26" cy="-4" r="5.5" fill="#FFFFFF"/><circle cx="28" cy="-4" r="3" fill="#22304F"/>
+  <path d="M28 8Q36 12 44 6" stroke="#256CA1" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <g transform="translate(74 -28)">${STAR_SVG(9, '#FFF8B8')}</g>
+ </g>`;
+}
+
+function rainbowJellySvg(){
+ return `<g>
+  <circle r="54" fill="url(#odPinkGlow)"/>
+  <g stroke-width="5" fill="none" stroke-linecap="round" opacity=".9">
+   <path d="M-18 10Q-24 28 -14 42T-18 58" stroke="#FF79B0"/>
+   <path d="M-6 12Q0 30 -8 46T-2 60" stroke="#FFE047"/>
+   <path d="M6 12Q14 28 6 44T12 58" stroke="#6BE675"/>
+   <path d="M18 10Q26 26 18 42T22 54" stroke="#7CE8FF"/>
+  </g>
+  <path d="M-34 10Q-36 -34 0 -34T34 10Q18 18 0 12T-34 10z" fill="url(#odRainbowGrad)" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round"/>
+  <circle cx="-11" cy="-6" r="4.5" fill="#22304F"/><circle cx="11" cy="-6" r="4.5" fill="#22304F"/>
+  <circle cx="-9.5" cy="-7.5" r="1.6" fill="#FFFFFF"/><circle cx="12.5" cy="-7.5" r="1.6" fill="#FFFFFF"/>
+  <path d="M-6 3Q0 9 6 3" stroke="#5E2340" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <g transform="translate(26 -28)">${STAR_SVG(10, '#FFF8B8')}</g>
+ </g>`;
+}
+
 OD.art = {
  parseHex,
  lerpHex,
@@ -576,6 +630,9 @@ OD.art = {
  cameraIconSvg,
  micIconSvg,
  speakerIconSvg,
+ seaOtterSvg,
+ narwhalSvg,
+ rainbowJellySvg,
  CARD_ICON_SVG
 };
 

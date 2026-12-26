@@ -40,6 +40,9 @@ const {
  cameraIconSvg,
  micIconSvg,
  speakerIconSvg,
+ seaOtterSvg,
+ narwhalSvg,
+ rainbowJellySvg,
  CARD_ICON_SVG
 } = A;
 
@@ -579,6 +582,57 @@ function enterDive(){
   }
  });
 
+ /* Daily Surprise visitor in Ocean Dive (otter in reef, narwhal in blue, rainbow jelly in dark) */
+ const oceanDaily = (Playroom.progress && Playroom.progress.getDailySurprise) ? Playroom.progress.getDailySurprise() : null;
+ let dailyVisitor = null;
+ if(oceanDaily && oceanDaily.gameId === 'ocean-dive'){
+  const dvArt = oceanDaily.icon === 'otter' ? seaOtterSvg()
+   : oceanDaily.icon === 'narwhal' ? narwhalSvg()
+   : rainbowJellySvg();
+  const dvY = oceanDaily.scene === 'reef' ? 290
+   : oceanDaily.scene === 'blue' ? 1160
+   : 2720;
+  const parentLayer = oceanDaily.scene === 'dark' ? glowWorldG : worldG;
+  const dvNode = ctx.G(
+   parentLayer,
+   `<g data-act="dailySurprise" style="cursor:pointer">
+    <circle r="56" fill="url(#odGoldGlow)" opacity=".45"/>
+    ${dvArt}
+   </g>`,
+   180,
+   dvY
+  );
+  dailyVisitor = {
+   daily: oceanDaily,
+   x: 180,
+   y: dvY,
+   vx: oceanDaily.scene === 'blue' ? -58 : 34,
+   node: dvNode,
+   caught: false
+  };
+ }
+ function catchOceanDaily(){
+  if(!dailyVisitor || dailyVisitor.caught) return;
+  dailyVisitor.caught = true;
+  if(Playroom.progress && Playroom.progress.catchDailySurprise){
+   Playroom.progress.catchDailySurprise(dailyVisitor.daily.id);
+  }
+  sound.missionDone();
+  const sy = dailyVisitor.y + (-ctx.view.cy - camY);
+  ctx.burst(dailyVisitor.x, sy, ['#FFCF33', '#FF79B0', '#7CE8FF', '#6BE675', '#FFFFFF'], 22);
+  showMissionToast(
+   showWordLabels() ? 'DAILY SURPRISE!' : 'YAY!',
+   showWordLabels() ? dailyVisitor.daily.title : ''
+  );
+  ctx.later(() => speakLine(dailyVisitor.daily.spoken), 180);
+  if(dailyVisitor.node){
+   const n = dailyVisitor.node;
+   ctx.tween(450, u => ctx.put(n, dailyVisitor.x, dailyVisitor.y - u * 80, 1 + Math.sin(u * Math.PI) * 0.35), () => {
+    n.setAttribute('opacity', '0.75');
+   });
+  }
+ }
+
  const flashRect = ctx.G(stage, `<rect x="-1500" y="-1200" width="3000" height="2400" fill="#FFFFFF" opacity="0" pointer-events="none"/>`);
 
  /* HUD layer (above dark overlay so joystick & mission bubble stay visible in Deep Dark!) */
@@ -613,6 +667,9 @@ function enterDive(){
   let html = `<rect x="-14" y="-6" width="28" height="${h + 12}" rx="14" fill="#0C1E38" fill-opacity=".58" stroke="#FFFFFF" stroke-opacity=".5" stroke-width="2.5"/>`;
   ZONES.forEach((z, i) => {
    html += `<rect data-act="zone" data-zone="${z.id}" x="-10" y="${i * zh}" width="20" height="${zh}" rx="${i === 0 || i === 3 ? 8 : 0}" fill="${z.color}" style="cursor:pointer"/>`;
+   if(dailyVisitor && dailyVisitor.daily.scene === z.id){
+    html += `<g transform="translate(24 ${(i + 0.5) * zh})" class="pulse" pointer-events="none"><circle r="11" fill="#FFCF33" stroke="#fff" stroke-width="2"/>${STAR_SVG(7, '#1C315E')}</g>`;
+   }
   });
   html += `<g id="odMeterSub" pointer-events="none"><circle r="11" fill="#FFCA2E" stroke="#FFFFFF" stroke-width="3"/></g>`;
   meterG.innerHTML = html;
@@ -1000,6 +1057,18 @@ function enterDive(){
    ctx.put(g, j.x + Math.sin(t * 0.6 + j.ph) * 28, j.y + Math.sin(t * 1.6 + j.ph) * 16);
   });
 
+  if(dailyVisitor && !dailyVisitor.caught){
+   dailyVisitor.x += dailyVisitor.vx * dt;
+   if(dailyVisitor.x < -300){ dailyVisitor.x = -300; dailyVisitor.vx = Math.abs(dailyVisitor.vx); }
+   if(dailyVisitor.x > 300){ dailyVisitor.x = 300; dailyVisitor.vx = -Math.abs(dailyVisitor.vx); }
+   const dy = Math.sin(t * 2.2) * 14;
+   const face = dailyVisitor.daily.icon === 'narwhal' ? (dailyVisitor.vx >= 0 ? 1 : -1) : 1;
+   dailyVisitor.node.setAttribute('transform', `translate(${dailyVisitor.x.toFixed(1)} ${(dailyVisitor.y + dy).toFixed(1)}) scale(${face} 1)`);
+   if(Math.hypot(subX - dailyVisitor.x, subY - dailyVisitor.y) < 115){
+    catchOceanDaily();
+   }
+  }
+
   hideSpots.forEach(hs => {
    if(!hs.opened && hs.creatureId){
     hs.node.setAttribute('transform', `translate(${hs.x} ${hs.y}) rotate(${(Math.sin(t * 4.2 + hs.x * 0.05) * 4).toFixed(1)})`);
@@ -1261,6 +1330,10 @@ function enterDive(){
     sound.pop();
     advanceMission(true);
     ctx.burst(p.x, p.y, ['#8FE4FF', '#FFCF33', '#FFFFFF'], 7);
+    return;
+   }
+   if(act === 'dailySurprise'){
+    catchOceanDaily();
     return;
    }
    if(act === 'pilot'){

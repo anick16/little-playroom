@@ -40,8 +40,29 @@ const {
  micIconSvg,
  speakerIconSvg,
  landRocketIconSvg,
+ purpleCometSvg,
+ sparkleMeteorSvg,
+ friendlyUfoSvg,
  CARD_ICON_SVG
 } = A;
+
+/* ===== Daily Surprise Helpers ===== */
+function activeDailyFor(sceneId){
+ const d = Playroom.progress && Playroom.progress.getDailySurprise ? Playroom.progress.getDailySurprise() : null;
+ if(d && d.gameId === 'space-explorer' && d.scene === sceneId) return d;
+ return null;
+}
+
+function catchSpaceDaily(daily, x, y){
+ if(!daily || !ctx) return;
+ if(Playroom.progress && Playroom.progress.catchDailySurprise){
+  Playroom.progress.catchDailySurprise(daily.id);
+ }
+ sound.missionDone();
+ ctx.burst(x, y, ['#FFCF33', '#B57CFF', '#7CE8FF', '#FF79B0', '#FFFFFF'], 22);
+ showMissionToast(showWordLabels() ? 'DAILY SURPRISE!' : 'YAY!');
+ ctx.later(() => speakLine(daily.spoken), 180);
+}
 
 /* ===== Small XML & SVG text wrapping helpers ===== */
 function escapeXml(str){
@@ -655,6 +676,8 @@ function goMap(){
 
   // Planets + Order badges + optional uppercase sight-word pills
   const showWords = showWordLabels();
+  const todayDaily = Playroom.progress && Playroom.progress.getDailySurprise ? Playroom.progress.getDailySurprise() : null;
+  const dailyScene = todayDaily && todayDaily.gameId === 'space-explorer' ? todayDaily.scene : null;
   planetsLayer = ctx.G(ctx.layers.stage, '');
   planetNodes = {};
   for(const stopId of STOPS){
@@ -662,6 +685,7 @@ function goMap(){
    const isBuilder = stopId === 'builder';
    const world = WORLDS[isBuilder ? 'custom' : stopId];
    const hasSticker = !isBuilder && !!state.stickers[stopId];
+   const isDailyStop = dailyScene === stopId;
    const innerArt = isBuilder
     ? renderCustomPlanet(state.custom, pos.r * .86, 'seIconBuildClip', true, .68)
     : planetMiniSvg(stopId, pos.r);
@@ -670,6 +694,12 @@ function goMap(){
     : hasSticker
      ? `<g transform="translate(${pos.r * .66} ${-pos.r * .66})">${STAR_SHAPE(15, '#FFCF33')}</g>`
      : '';
+   const dailyDot = isDailyStop
+    ? `<g transform="translate(${pos.r * .74} ${pos.r * .58})" class="pulse">
+        <circle r="16" fill="#B57CFF" stroke="#FFE047" stroke-width="3"/>
+        ${STAR_SHAPE(10, '#FFE047')}
+       </g>`
+    : '';
    const orderBadge = (world && world.order)
     ? `<g transform="translate(${-pos.r * .72} ${-pos.r * .68})">
         <circle r="13" fill="#FFCF33" stroke="#162359" stroke-width="2.5"/>
@@ -689,6 +719,7 @@ function goMap(){
      <circle r="${pos.r + 24}" fill="transparent"/>
      <g class="se-wave"><g class="se-bob">${innerArt}</g></g>
      ${badge}
+     ${dailyDot}
      ${orderBadge}
      ${namePill}
     </g>`,
@@ -1507,11 +1538,27 @@ function enterMoon(){
   ).join(''));
 
   charNode = ctx.G(ctx.layers.stage, pilotSpaceSvg(state.pilot, 1), charX, charY - 68, 1, spin);
+
+  /* Daily Surprise: Meteor Sparkle Shower on the Moon! */
+  const moonDaily = activeDailyFor('moon');
+  moonMeteors = [];
+  if(moonDaily){
+   for(let i = 0; i < 3; i++){
+    const mx = -v.W * .3 + i * (v.W * .26);
+    const my = top + 165 + (i % 2) * 58;
+    const mg = ctx.G(ctx.layers.stage, `<g data-act="dailySurprise" style="cursor:pointer">${sparkleMeteorSvg()}</g>`, mx, my, 0.92);
+    moonMeteors.push({ g: mg, x: mx, y: my, sp: 62 + i * 16, caught: false });
+   }
+  }
+
   renderSceneBanner(ctx.layers.stage, 'moon');
   renderMissionMiniPill(ctx.layers.stage, v, 'moon', missionProgress.moon_jumps || 0, 3);
   renderBackRocket(ctx.layers.stage, v);
   renderSceneStickerBadge(ctx.layers.stage, v, 'moon');
  }
+
+ let moonMeteors = [];
+ let moonDailyDone = false;
 
  function jumpTo(tx){
   const v = ctx.view;
@@ -1558,6 +1605,20 @@ function enterMoon(){
   }
   const idleBob = air ? 0 : Math.sin(t * 2.2) * 3;
   ctx.put(charNode, charX, charY - 68 + idleBob, 1, air ? Math.sin(t * 5) * 14 : 0);
+  if(moonMeteors.length){
+   const vw = ctx.view.W;
+   const top = -ctx.view.cy;
+   moonMeteors.forEach((m, i) => {
+    if(m.caught) return;
+    m.x += m.sp * dt;
+    m.y += m.sp * .26 * dt;
+    if(m.x > vw / 2 + 120){
+     m.x = -vw / 2 - 120;
+     m.y = top + 140 + (i % 3) * 52;
+    }
+    ctx.put(m.g, m.x, m.y, 0.92);
+   });
+  }
  });
 
  ctx.setScreen({
@@ -1569,6 +1630,18 @@ function enterMoon(){
    if(act === 'stickerInfo'){ sound.pop(); ctx.say('moon'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('moon', true); return; }
    if(act === 'missionPill'){ speakLine(getCurrentMission().prompt); return; }
+   if(act === 'dailySurprise'){
+    const md = activeDailyFor('moon');
+    if(md && !moonDailyDone){
+     moonDailyDone = true;
+     catchSpaceDaily(md, p.x, p.y);
+     moonMeteors.forEach(m => {
+      m.caught = true;
+      ctx.fly(m.g, m.x + 260, m.y - 120, 0.1, 480, () => m.g.remove());
+     });
+    }
+    return;
+   }
    if(act === 'skyEarth'){
     sound.chimeDay();
     ctx.burst(earthNode.p.x, earthNode.p.y, ['#6EC4FF', '#6BE675', '#fff'], 10);
@@ -1704,6 +1777,12 @@ function enterMars(){
   moundsLayer = ctx.G(ctx.layers.stage, '');
   surprisesLayer = ctx.G(ctx.layers.stage, '');
   roverNode = ctx.G(ctx.layers.stage, drawRoverSvg(), roverX, groundY - 10);
+  /* Daily Surprise: Friendly UFO visiting Mars! */
+  marsUfoNode = null;
+  const marsDaily = activeDailyFor('mars');
+  if(marsDaily && !marsDailyDone){
+   marsUfoNode = ctx.G(ctx.layers.stage, `<g data-act="dailySurprise" style="cursor:pointer">${friendlyUfoSvg()}</g>`, 0, -v.cy + 195, 1.05);
+  }
   countPill = ctx.G(ctx.layers.stage, '', 0, -v.cy + (v.W >= 860 ? 104 : 116));
   updateCountPill();
   renderMounds();
@@ -1714,8 +1793,15 @@ function enterMars(){
  }
 
  let dragging = false;
+ let marsUfoNode = null;
+ let marsDailyDone = false;
  draw();
- startLoop((dt) => {
+ startLoop((dt, t) => {
+  if(marsUfoNode && !marsDailyDone){
+   const ux = Math.sin(t * 0.9) * Math.min(ctx.view.W * 0.3, 240);
+   const uy = -ctx.view.cy + 195 + Math.sin(t * 2.6) * 14;
+   ctx.put(marsUfoNode, ux, uy, 1.05, Math.sin(t * 1.8) * 6);
+  }
   const dx = targetX - roverX;
   if(Math.abs(dx) > 4){
    const step = Math.sign(dx) * Math.min(Math.abs(dx), 360 * dt);
@@ -1753,6 +1839,19 @@ function enterMars(){
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'stickerInfo'){ sound.pop(); ctx.say('mars'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('mars', true); return; }
+   if(act === 'dailySurprise'){
+    const md = activeDailyFor('mars');
+    if(md && !marsDailyDone){
+     marsDailyDone = true;
+     sound.alien();
+     catchSpaceDaily(md, p.x, p.y);
+     if(marsUfoNode){
+      const ux = marsUfoNode.p.x, uy = marsUfoNode.p.y;
+      ctx.fly(marsUfoNode, ux, -ctx.view.cy - 120, 0.25, 520, () => { marsUfoNode && marsUfoNode.remove(); marsUfoNode = null; });
+     }
+    }
+    return;
+   }
    if(act === 'surprise'){
     const idx = +actEl.getAttribute('data-idx');
     const s = surprises[idx];
@@ -2018,10 +2117,20 @@ function enterSaturn(){
 
   crystalPill = ctx.G(ctx.layers.stage, '', 0, -v.cy + (v.W >= 860 ? 104 : 116));
   updateCrystalPill();
+  /* Daily Surprise: Purple Comet near Saturn! */
+  satCometNode = null;
+  const satDaily = activeDailyFor('saturn');
+  if(satDaily && !satDailyDone){
+   satCometNode = ctx.G(ctx.layers.stage, `<g data-act="dailySurprise" style="cursor:pointer">${purpleCometSvg()}</g>`, -v.W * .35, -v.cy + 165, 1.05, -10);
+  }
   renderSceneBanner(ctx.layers.stage, 'saturn');
   renderBackRocket(ctx.layers.stage, v);
   renderSceneStickerBadge(ctx.layers.stage, v, 'saturn');
  }
+
+ let satCometNode = null;
+ let satDailyDone = false;
+ let satCometX = -320;
 
  function toRingAngle(p){
   const rad = 14 * Math.PI / 180;
@@ -2038,6 +2147,12 @@ function enterSaturn(){
  startLoop((dt, t) => {
   if(starLayer && Math.floor(t * 5) !== Math.floor((t - dt) * 5)){
    starLayer.innerHTML = starsMarkup(stars, t);
+  }
+  if(satCometNode && !satDailyDone){
+   satCometX += 86 * dt;
+   if(satCometX > ctx.view.W / 2 + 120) satCometX = -ctx.view.W / 2 - 120;
+   const cy = -ctx.view.cy + 168 + Math.sin(satCometX * 0.006) * 28;
+   ctx.put(satCometNode, satCometX, cy, 1.05, -10);
   }
   if(targetAngle !== null){
    let diff = targetAngle - angle;
@@ -2096,6 +2211,17 @@ function enterSaturn(){
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'stickerInfo'){ sound.pop(); ctx.say('saturn'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('saturn', true); return; }
+   if(act === 'dailySurprise'){
+    const sd = activeDailyFor('saturn');
+    if(sd && !satDailyDone){
+     satDailyDone = true;
+     catchSpaceDaily(sd, p.x, p.y);
+     if(satCometNode){
+      ctx.fly(satCometNode, ctx.view.W / 2 + 200, -ctx.view.cy - 80, 0.3, 460, () => { satCometNode && satCometNode.remove(); satCometNode = null; });
+     }
+    }
+    return;
+   }
    dragging = true;
    targetAngle = toRingAngle(p);
    angVel = 2.6;

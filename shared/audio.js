@@ -648,6 +648,51 @@ function initPanel(){
   backupActions.append(exportBtn, importBtn, fileInput);
   backupRow.append(backupLabel, backupActions);
   persSec.append(backupRow);
+
+  if(progress && progress.getDailySurprise){
+   const dailyRow = document.createElement('div');
+   dailyRow.className = 'row';
+   const daily = progress.getDailySurprise();
+   const dailyLabel = document.createElement('span');
+   dailyLabel.textContent = `Today\u2019s surprise: ${daily.shortText}`;
+   const dailyActions = document.createElement('div');
+   dailyActions.className = 'row-actions';
+   const shuffleBtn = document.createElement('button');
+   shuffleBtn.textContent = 'Shuffle surprise';
+   shuffleBtn.onclick = () => {
+    const next = progress.shuffleDailySurprise();
+    needsDashboardRefresh = true;
+    renderSettings();
+    setMsg(`Today\u2019s surprise is now: ${next.shortText}`, true);
+   };
+   dailyActions.append(shuffleBtn);
+   dailyRow.append(dailyLabel, dailyActions);
+   persSec.append(dailyRow);
+  }
+
+  if(progress && progress.getWearPilotHat){
+   const hatRow = document.createElement('div');
+   hatRow.className = 'row';
+   const hatLabel = document.createElement('span');
+   hatLabel.textContent = 'Wear Dress-Up hat in Rocket & Sub';
+   const hatActions = document.createElement('div');
+   hatActions.className = 'row-actions';
+   const hatOn = progress.getWearPilotHat();
+   const hatBtn = document.createElement('button');
+   hatBtn.className = 'pill-btn' + (hatOn ? ' active' : '');
+   hatBtn.textContent = hatOn ? 'ON' : 'OFF';
+   hatBtn.onclick = () => {
+    const next = !progress.getWearPilotHat();
+    progress.setWearPilotHat(next);
+    needsDashboardRefresh = true;
+    renderSettings();
+    setMsg('Dress-Up pilot hat turned ' + (next ? 'on.' : 'off.'), true);
+   };
+   hatActions.append(hatBtn);
+   hatRow.append(hatLabel, hatActions);
+   persSec.append(hatRow);
+  }
+
   settingsBox.append(persSec);
 
   /* 2. Game Shelf Rotation & Per-Game Reset */

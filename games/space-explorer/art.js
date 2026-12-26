@@ -112,11 +112,19 @@ function pilotHeadSvg(pilot, scale = 1){
  return `<g transform="scale(${scale})"><ellipse cx="-18" cy="-26" rx="9" ry="18" fill="#F4EFF7"/><ellipse cx="18" cy="-26" rx="9" ry="18" fill="#F4EFF7"/><ellipse rx="30" ry="26" fill="#F4EFF7"/><circle cx="-11" cy="-4" r="4" fill="#2B2440"/><circle cx="11" cy="-4" r="4" fill="#2B2440"/></g>`;
 }
 
+function pilotHatOverlay(pilot){
+ if(!Playroom.progress || !Playroom.progress.getWearPilotHat || !Playroom.progress.getWearPilotHat()) return '';
+ const hatKey = Playroom.progress.getPilotHat ? Playroom.progress.getPilotHat(pilot) : null;
+ const hats = Playroom.dressUpArt && Playroom.dressUpArt.hats;
+ if(!hatKey || !hats || !hats[hatKey]) return '';
+ return `<g transform="translate(0 -148)">${hats[hatKey]}</g>`;
+}
+
 function pilotSpaceSvg(pilot, s = 1){
  const ch = Playroom.characters && Playroom.characters[pilot];
  const suitColor = pilot === 'frog' ? '#FFCE3A' : '#FF79A8';
  const bodyColor = pilot === 'frog' ? '#6CBF5B' : '#F4EFF7';
- const head = ch ? `<g transform="translate(0 -12) scale(.56)">${ch.render(false)}</g>` : pilotHeadSvg(pilot, .7);
+ const head = ch ? `<g transform="translate(0 -12) scale(.56)">${ch.render(false)}${pilotHatOverlay(pilot)}</g>` : pilotHeadSvg(pilot, .7);
  return `<g transform="scale(${s})">
   <rect x="-28" y="-34" width="56" height="44" rx="18" fill="#E3EDF7" stroke="#9DB3CC" stroke-width="4"/>
   <path d="M-24 2Q-28 52 0 54T24 2z" fill="#fff" stroke="#9DB3CC" stroke-width="4"/>
@@ -154,7 +162,7 @@ function rocketSvg(pilot, s = 1, showFlame = true){
   <path d="M0 -84Q22 -56 26 -24H-26Q-22 -56 0 -84z" fill="#E5432D"/>
   <rect x="-29" y="34" width="58" height="12" rx="4" fill="#FFCF33"/>
   <circle cx="0" cy="4" r="21" fill="#3B5B99" stroke="#FFD95E" stroke-width="5"/>
-  <g transform="translate(0 13) scale(.19)">${Playroom.characters && Playroom.characters[pilot] ? Playroom.characters[pilot].render(false) : ''}</g>
+  <g transform="translate(0 13) scale(.19)">${Playroom.characters && Playroom.characters[pilot] ? Playroom.characters[pilot].render(false) + pilotHatOverlay(pilot) : ''}</g>
   <path d="M-12 -8q6-8 14-6" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" opacity=".55"/>
  </g>`;
 }
@@ -451,6 +459,40 @@ const CARD_ICON_SVG =
  `<g transform="translate(48 42) scale(.44)">${planetMiniSvg('mars', 46)}</g>` +
  `<g transform="translate(-4 2) rotate(28) scale(.9)">${rocketSvg('bunny', 1, true)}</g>`;
 
+/* ===== Daily Surprise Art ===== */
+function purpleCometSvg(){
+ return `<g>
+  <path d="M-92 -12L-6 -20L-6 20Z" fill="#B57CFF" opacity=".52"/>
+  <path d="M-64 -6L-6 -12L-6 12Z" fill="#E6CCFF" opacity=".78"/>
+  <circle cx="0" cy="0" r="24" fill="#9E57FF" stroke="#FFFFFF" stroke-width="4"/>
+  <circle cx="-6" cy="-7" r="7" fill="#FFFFFF" opacity=".7"/>
+  <g transform="translate(-44 -18)">${STAR_SHAPE(11, '#FFE047')}</g>
+  <g transform="translate(-26 16)">${STAR_SHAPE(8, '#FFFFFF')}</g>
+ </g>`;
+}
+
+function sparkleMeteorSvg(){
+ return `<g transform="rotate(-24)">
+  <path d="M-68 0L0 -10L0 10Z" fill="#7CE8FF" opacity=".62"/>
+  <path d="M-42 0L0 -5L0 5Z" fill="#FFFFFF" opacity=".85"/>
+  <g transform="translate(6 0)">${STAR_SHAPE(22, '#FFE047')}</g>
+  <g transform="translate(6 0)">${STAR_SHAPE(11, '#FFFFFF')}</g>
+ </g>`;
+}
+
+function friendlyUfoSvg(){
+ return `<g>
+  <path d="M-24 -6Q-24 -38 0 -38T24 -6z" fill="#A6F0FF" fill-opacity=".86" stroke="#3B94B8" stroke-width="3.5"/>
+  <g transform="translate(0 -18) scale(.55)">${alienSvg('blob', 1)}</g>
+  <ellipse cx="0" cy="4" rx="50" ry="18" fill="#C7D5E8" stroke="#53688A" stroke-width="4"/>
+  <path d="M-42 4H42" stroke="#8FA5C4" stroke-width="3" opacity=".7"/>
+  <circle cx="-26" cy="6" r="5.5" fill="#FF79B0"/>
+  <circle cx="-9" cy="9" r="5.5" fill="#FFE047"/>
+  <circle cx="9" cy="9" r="5.5" fill="#6BE675"/>
+  <circle cx="26" cy="6" r="5.5" fill="#69B4FF"/>
+ </g>`;
+}
+
 SE.art = {
  GAME_DEFS,
  STAR_SHAPE,
@@ -468,6 +510,9 @@ SE.art = {
  micIconSvg,
  speakerIconSvg,
  landRocketIconSvg,
+ purpleCometSvg,
+ sparkleMeteorSvg,
+ friendlyUfoSvg,
  CARD_ICON_SVG
 };
 

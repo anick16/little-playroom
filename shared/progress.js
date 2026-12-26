@@ -24,6 +24,15 @@ const GAME_RESET_MAP = {
  'little-house': { storageKey: 'lh-state', prefix: 'house:' }
 };
 
+const DAILY_SURPRISES = [
+ { id: 'space_comet', gameId: 'space-explorer', scene: 'saturn', title: 'PURPLE COMET', shortText: 'Purple Comet near Saturn!', spoken: 'Yay! You caught the Purple Comet near Saturn!', badgeKey: 'daily:space_comet', icon: 'comet', color: '#B57CFF' },
+ { id: 'ocean_otter', gameId: 'ocean-dive', scene: 'reef', title: 'SEA OTTER', shortText: 'Sea Otter in Sunny Reef!', spoken: 'Yay! You met the cute Sea Otter in Sunny Reef!', badgeKey: 'daily:ocean_otter', icon: 'otter', color: '#C98A52' },
+ { id: 'space_meteor', gameId: 'space-explorer', scene: 'moon', title: 'METEOR SHOWER', shortText: 'Meteor Shower on the Moon!', spoken: 'Yay! You caught the Meteor Sparkle Shower on the Moon!', badgeKey: 'daily:space_meteor', icon: 'meteor', color: '#FFE047' },
+ { id: 'ocean_narwhal', gameId: 'ocean-dive', scene: 'blue', title: 'NARWHAL', shortText: 'Friendly Narwhal in Blue Water!', spoken: 'Yay! You swam with the Friendly Narwhal!', badgeKey: 'daily:ocean_narwhal', icon: 'narwhal', color: '#63C0F7' },
+ { id: 'space_ufo', gameId: 'space-explorer', scene: 'mars', title: 'FRIENDLY UFO', shortText: 'Friendly UFO visiting Mars!', spoken: 'Beep boop! You waved to the Friendly UFO on Mars!', badgeKey: 'daily:space_ufo', icon: 'ufo', color: '#6BE675' },
+ { id: 'ocean_rainbow_jelly', gameId: 'ocean-dive', scene: 'dark', title: 'RAINBOW JELLY', shortText: 'Rainbow Jelly in Deep Dark!', spoken: 'Whoa! You spotted the Glowing Rainbow Jelly!', badgeKey: 'daily:ocean_rainbow_jelly', icon: 'rainbow_jelly', color: '#FF79B0' }
+];
+
 const listeners = new Set();
 
 function freshState(){
@@ -31,6 +40,9 @@ function freshState(){
   v: 1,
   childName: '',
   wordLabels: true,
+  dailyOffset: 0,
+  pilotHats: {},
+  wearPilotHat: true,
   hiddenGames: {},
   badgeGames: {},
   treasures: {}
@@ -69,6 +81,15 @@ function loadState(){
  if(!parsed || typeof parsed !== 'object') return base;
  base.childName = sanitizeName(parsed.childName);
  base.wordLabels = parsed.wordLabels !== false;
+ base.dailyOffset = Number.isFinite(parsed.dailyOffset) ? (parsed.dailyOffset | 0) : 0;
+ base.wearPilotHat = parsed.wearPilotHat !== false;
+ if(parsed.pilotHats && typeof parsed.pilotHats === 'object'){
+  for(const k of Object.keys(parsed.pilotHats)){
+   if(typeof parsed.pilotHats[k] === 'string' && parsed.pilotHats[k]){
+    base.pilotHats[k] = parsed.pilotHats[k];
+   }
+  }
+ }
  if(parsed.hiddenGames && typeof parsed.hiddenGames === 'object'){
   for(const k of Object.keys(parsed.hiddenGames)){
    if(parsed.hiddenGames[k]) base.hiddenGames[k] = true;
@@ -272,6 +293,41 @@ Playroom.progress = {
   }
   saveState();
   notify();
+ },
+ DAILY_SURPRISES,
+ getDailySurprise(){
+  const day = Math.floor(Date.now() / 86400000);
+  const len = DAILY_SURPRISES.length;
+  const idx = ((day + (state.dailyOffset | 0)) % len + len) % len;
+  return DAILY_SURPRISES[idx];
+ },
+ shuffleDailySurprise(){
+  state.dailyOffset = ((state.dailyOffset | 0) + 1) % DAILY_SURPRISES.length;
+  saveState();
+  notify();
+  return this.getDailySurprise();
+ },
+ isDailyCaught: id => !!state.treasures['daily:' + id],
+ catchDailySurprise(id){
+  if(!id) return false;
+  return this.unlock('daily:' + id);
+ },
+ getPilotHat: charId => (charId && state.pilotHats[charId]) ? state.pilotHats[charId] : null,
+ setPilotHat(charId, hatKey){
+  if(!charId) return;
+  if(hatKey) state.pilotHats[charId] = String(hatKey);
+  else delete state.pilotHats[charId];
+  saveState();
+  notify();
+ },
+ getWearPilotHat: () => state.wearPilotHat !== false,
+ setWearPilotHat(on){
+  const val = !!on;
+  if(state.wearPilotHat === val) return val;
+  state.wearPilotHat = val;
+  saveState();
+  notify();
+  return val;
  },
  onChange(fn){
   if(typeof fn !== 'function') return () => {};
