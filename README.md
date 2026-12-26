@@ -1,15 +1,65 @@
 # Little Playroom
 
-A portable, zero-build multi-game web app (PWA) designed for young kids (ages 2–5) — no ads, no external links, no fail states, no countdown timers, tap works alongside drag, and full offline support.
+A cozy, ad-free collection of mini-games for young kids (ages 2–5) — no accounts, no external links, no fail states, no countdown timers, tap works alongside drag, and full offline play.
+
+## Play Online
+
+**[https://anick16.github.io/little-playroom/](https://anick16.github.io/little-playroom/)**
+
+### Add to Home Screen
+
+Installing it on your home screen gives you a full-screen app icon that works offline without browser bars.
+
+- **iPad / iPhone (Safari):**
+  1. Open [https://anick16.github.io/little-playroom/](https://anick16.github.io/little-playroom/) in **Safari**.
+  2. Tap the **Share** button (the square with an arrow pointing up).
+  3. Scroll down and tap **Add to Home Screen**.
+  4. Tap **Add**.
+- **Android (Chrome):**
+  1. Open [https://anick16.github.io/little-playroom/](https://anick16.github.io/little-playroom/) in **Chrome**.
+  2. Tap the **three-dot menu (`⋮`)** in the corner.
+  3. Tap **Add to Home screen** (or **Install app**).
+
+> If you plan to record prompts in your own voice, open the app from the **Home Screen icon** first — Safari tabs and the Home Screen app keep separate storage.
+
+## What Parents Should Know
+
+- **It's private:** Your child's name, progress, treasures, custom levels, and voice recordings stay strictly on their own device. There are no accounts, ads, or analytics — I never see any of it. *(Like any web host, GitHub Pages sees ordinary visitor details such as IP addresses.)*
+- **It stays on one device:** Progress and treasures live on the device and web address where your child plays — they can't be moved or synced between devices or different URLs yet. Only **voice recordings** have a backup/restore option (inside the Grown-ups menu).
+- **It works offline:** After opening it once, the games are saved on the device for flights, car rides, or spotty Wi-Fi.
 
 ## Included Games
 
-- **Space Explorer** — Fly Bunny or Frog to the Moon, Mars, Jupiter, Saturn, Neptune, and Earth, earn planet stickers, and design your own silly planet with aliens.
-- **Ocean Dive** — Steer a submarine through Sunny Reef, Blue Water, Twilight, and Deep Dark zones, discover 12 sea creatures + 2 rare surprises, snap the Blue Whale photo, and visit your Aquarium & Picture Book.
-- **Little Kitchen** — Cook and decorate pizza, pancakes, and cupcakes for Bear, Bunny, and Frog.
-- **Dress-Up** — Style Bear, Bunny, and Frog with hats, glasses, outfits, stickers, and a photo flash.
+- **Bunny Hop** — Run, hop, and glide through Meadow, Beach, and Snow to collect Bear's party invitations, find hidden golden acorns and surprise boxes, and build your own levels.
+- **Space Explorer** — Fly through all 8 planets plus the Moon and Sun, earn planet stickers, record kid voice notes, and land your rocket on a custom silly planet you design.
+- **Ocean Dive** — Steer a submarine through Sunny Reef, Blue Water, Twilight, and Deep Dark zones, snap underwater photos, complete surface buoy missions, and decorate your Aquarium & Picture Book.
+- **Little Kitchen** — Cook and count toppings for pizza, pancakes, and cupcakes for Bear, Bunny, and Frog.
+- **Dress-Up** — Style Bear, Bunny, and Frog with classic, Space, and Ocean hats, glasses, outfits, stickers, and wear your favorite hat inside the Rocket and Submarine.
 - **Pet Care** — Wash, rinse, dry, brush, bandage, and treat muddy animal friends.
 - **Little House** — A cozy, scrolling pretend-play cottage (standalone page under `games/little-house/`).
+
+## Grown-ups Panel & Home Treasure Box
+
+Hold the small **gear** button in the top-left corner of the Playroom home screen for **2 seconds** to open the **Grown-ups** panel:
+
+- **Child Name & Personalized Greeting:** Enter your child's name (e.g. `Maya`) to personalize the home greeting (`"Hi Maya! What do you want to play?"`) and label the shelf chest **`MAYA'S TREASURES`**.
+- **Big Word Labels Toggle:** Turn uppercase sight-word labels `on` or `off` across the home shelf and Treasure Box album.
+- **Daily Surprise & Hat Controls:** Check or shuffle today's surprise visitor across Space & Ocean, and toggle **Wear Dress-Up hat in Rocket & Sub**.
+- **Bunny Hop Jump & Speed Tuning:** Adjust run speed and jump height presets (`Slow`–`Fast`, `Short`–`Super`) to fit your child's touch timing.
+- **Game Shelf Rotation:** Show or hide individual games to keep the active shelf uncluttered and enlarge cards on smaller screens. Rotating a hidden game back onto the shelf automatically gives it a **`NEW!`** ribbon.
+- **Per-Game Reset:** Reset stickers/progress for any single game (2-tap inline confirmation) without affecting other games or voice recordings.
+- **Voice Recordings & Backup/Restore:** Every game's spoken prompts appear in their own grouped section with a recorded count badge. Use **Backup recordings** / **Restore recordings** to export or import a `.json` voice pack between phone and iPad.
+
+> Existing Little Kitchen recordings remain intact because `little-kitchen` uses `voicePrefix: ''` and keeps the same IndexedDB database (`little-kitchen`).
+
+### Home Treasure Box
+Tap the shiny **Treasure Chest** on the teal shelf next to Bear, Bunny, and Frog to open the full-screen **Sticker & Keepsake Album** collecting rewards from all 7 games:
+- **Space:** Planet stickers + your custom silly planet
+- **Ocean:** Discovered sea creatures, underwater photos & rare surprises
+- **Stars:** Kitchen Chef Stars, Dress-Up Stars, Pet Care Hearts, Little House Wish Stars & Bunny Hop world keepsakes
+- **Daily:** Daily surprise visitors caught in Space Explorer & Ocean Dive
+
+Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`, `bh-state-v1`) are automatically synced into `lp-progress-v1` with nothing lost.
 
 ## Folder Layout
 
@@ -20,6 +70,7 @@ A portable, zero-build multi-game web app (PWA) designed for young kids (ages 2�
 ├── manifest.webmanifest          # PWA metadata ("Little Playroom")
 ├── sw.js                         # Network-first (1.5s timeout) service worker for offline play
 ├── icon.png                      # App icon
+├── LICENSE                       # MIT License
 ├── ADDING_GAMES.md               # Game API, shared progress & multi-file guide
 ├── shared/
 │   ├── styles.css                # Shared HUD, animations & Grown-ups panel styles
@@ -30,31 +81,12 @@ A portable, zero-build multi-game web app (PWA) designed for young kids (ages 2�
 └── games/
     ├── little-kitchen/game.js    # Little Kitchen (pizza, pancakes, cupcake)
     ├── pet-care/game.js          # Pet Care (wash, rinse, dry, brush, bandage, treat)
-    ├── dress-up/game.js          # Dress-Up (hats, glasses, outfits, stickers, photo)
+    ├── dress-up/game.js          # Dress-Up (classic, Space & Ocean hats/outfits, photo)
     ├── little-house/             # Standalone pretend-play house (+ launcher game.js)
-    ├── space-explorer/game.js    # Space Explorer (planets, stickers & Planet Builder)
-    └── ocean-dive/game.js        # Ocean Dive (4 depth zones, Aquarium & Picture Book)
+    ├── space-explorer/           # Space Explorer (data.js, art.js, game.js)
+    ├── ocean-dive/               # Ocean Dive (data.js, art.js, game.js)
+    └── bunny-hop/                # Bunny Hop Adventure (data.js, art.js, game.js)
 ```
-
-## Grown-ups Panel & Home Treasure Box
-
-Hold the small **gear** button in the top-left corner of the Playroom home screen for **2 seconds** to open the **Grown-ups** panel:
-
-- **Child Name & Personalized Greeting:** Enter your child's name (e.g. `Maya`) to personalize the home greeting (`"Hi Maya! What do you want to play?"`) and label the shelf chest **`MAYA'S TREASURES`**.
-- **Big Word Labels Toggle:** Turn uppercase sight-word labels `on` or `off` across the home shelf and Treasure Box album.
-- **Game Shelf Rotation:** Show or hide individual games to keep the active shelf uncluttered and enlarge cards on smaller screens. Rotating a hidden game back onto the shelf automatically gives it a **`NEW!`** ribbon.
-- **Per-Game Reset:** Reset stickers/progress for any single game (2-tap inline confirmation) without affecting other games or voice recordings.
-- **Voice Recordings & Backup/Restore:** Every game's spoken prompts appear in their own grouped section with a recorded count badge. Use **Backup recordings** / **Restore recordings** to export or import a `.json` voice pack between phone and iPad.
-
-> Existing Little Kitchen recordings remain intact because `little-kitchen` uses `voicePrefix: ''` and keeps the same IndexedDB database (`little-kitchen`).
-
-### Home Treasure Box
-Tap the shiny **Treasure Chest** on the teal shelf next to Bear, Bunny, and Frog to open the full-screen **Sticker & Keepsake Album** collecting rewards from all 6 games:
-- **Space:** Planet stickers + your custom silly planet
-- **Ocean:** Discovered sea creatures, Blue Whale photo & rare surprises
-- **Stars:** Kitchen Chef Stars, Dress-Up Stars, Pet Care Hearts & Little House Wish Stars
-
-Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`) are automatically migrated into `lp-progress-v1` with nothing lost.
 
 ## Adding a New Game
 
@@ -68,7 +100,7 @@ python3 -m http.server 8080
 
 Open `http://localhost:8080` in a browser.
 
-## Hosting with Caddy
+## Self-Hosting with Caddy
 
 Serve the folder on its own subdomain so the service worker, manifest, and IndexedDB voice recordings stay isolated from your other apps:
 
@@ -91,3 +123,7 @@ play.home.lab {
 - Both offline PWA support (`sw.js`) and voice recording (`MediaRecorder`) require a **trusted** HTTPS certificate.
 - If using `tls internal`, install Caddy's `root.crt` profile on the device and enable full trust under **Settings → General → About → Certificate Trust Settings**.
 - Record voice prompts inside the **Home Screen app**, since Safari tabs and standalone Home Screen apps keep separate IndexedDB storage.
+
+## License
+
+Licensed under the [MIT License](LICENSE).
