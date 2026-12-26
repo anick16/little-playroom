@@ -31,6 +31,8 @@ Installing it on your home screen gives you a full-screen app icon that works of
 ## Included Games
 
 - **Bunny Hop** — Run, hop, and glide through Meadow, Beach, and Snow to collect Bear's party invitations, find hidden golden acorns and surprise boxes, and build your own levels.
+- **Number Train** — Couple numbered freight cars with Bear to hit target sums, practice making 10/20 on a visual ten-frame, and solve equation tickets (ages 5–7).
+- **Lily-Pad Hop** — Leap Frog forward (`+`), backward (`−`), and skip-count (`2s`, `5s`, `10s`) along a numbered pond to catch golden dragonflies and glowing fireflies (ages 5–7).
 - **Space Explorer** — Fly through all 8 planets plus the Moon and Sun, earn planet stickers, record kid voice notes, and land your rocket on a custom silly planet you design.
 - **Ocean Dive** — Steer a submarine through Sunny Reef, Blue Water, Twilight, and Deep Dark zones, snap underwater photos, complete surface buoy missions, and decorate your Aquarium & Picture Book.
 - **Little Kitchen** — Cook and count toppings for pizza, pancakes, and cupcakes for Bear, Bunny, and Frog.
@@ -46,6 +48,7 @@ Hold the small **gear** button in the top-left corner of the Playroom home scree
 - **Big Word Labels Toggle:** Turn uppercase sight-word labels `on` or `off` across the home shelf and Treasure Box album.
 - **Daily Surprise & Hat Controls:** Check or shuffle today's surprise visitor across Space & Ocean, and toggle **Wear Dress-Up hat in Rocket & Sub**.
 - **Bunny Hop Jump & Speed Tuning:** Adjust run speed and jump height presets (`Slow`–`Fast`, `Short`–`Super`) to fit your child's touch timing.
+- **Number Games Level:** Choose `Starter (1–10)`, `Explorer (1–20)`, or `Challenge (20 & ?)` for **Number Train** and **Lily-Pad Hop**.
 - **Game Shelf Rotation:** Show or hide individual games to keep the active shelf uncluttered and enlarge cards on smaller screens. Rotating a hidden game back onto the shelf automatically gives it a **`NEW!`** ribbon.
 - **Per-Game Reset:** Reset stickers/progress for any single game (2-tap inline confirmation) without affecting other games or voice recordings.
 - **Voice Recordings & Backup/Restore:** Every game's spoken prompts appear in their own grouped section with a recorded count badge. Use **Backup recordings** / **Restore recordings** to export or import a `.json` voice pack between phone and iPad.
@@ -53,13 +56,13 @@ Hold the small **gear** button in the top-left corner of the Playroom home scree
 > Existing Little Kitchen recordings remain intact because `little-kitchen` uses `voicePrefix: ''` and keeps the same IndexedDB database (`little-kitchen`).
 
 ### Home Treasure Box
-Tap the shiny **Treasure Chest** on the teal shelf next to Bear, Bunny, and Frog to open the full-screen **Sticker & Keepsake Album** collecting rewards from all 7 games:
+Tap the shiny **Treasure Chest** on the teal shelf next to Bear, Bunny, and Frog to open the full-screen **Sticker & Keepsake Album** collecting rewards from all 9 games:
 - **Space:** Planet stickers + your custom silly planet
 - **Ocean:** Discovered sea creatures, underwater photos & rare surprises
-- **Stars:** Kitchen Chef Stars, Dress-Up Stars, Pet Care Hearts, Little House Wish Stars & Bunny Hop world keepsakes
+- **Stars:** Kitchen Chef Stars, Dress-Up Stars, Pet Care Hearts, Little House Wish Stars, Bunny Hop world keepsakes, Number Train Golden Tickets & Lily-Pad Hop Pond Stars
 - **Daily:** Daily surprise visitors caught in Space Explorer & Ocean Dive
 
-Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`, `bh-state-v1`) are automatically synced into `lp-progress-v1` with nothing lost.
+Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`, `bh-state-v1`, `nt-state-v1`, `lph-state-v1`) are automatically synced into `lp-progress-v1` with nothing lost.
 
 ## Folder Layout
 
@@ -86,7 +89,9 @@ Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`, `bh-state-v1`) are aut
     ├── little-house/             # Standalone pretend-play house (+ launcher game.js)
     ├── space-explorer/           # Space Explorer (data.js, art.js, game.js)
     ├── ocean-dive/               # Ocean Dive (data.js, art.js, game.js)
-    └── bunny-hop/                # Bunny Hop Adventure (data.js, art.js, game.js)
+    ├── bunny-hop/                # Bunny Hop Adventure (data.js, art.js, game.js)
+    ├── number-train/game.js      # Number Train (addition, Make 10, Add Up!)
+    └── lily-pad-hop/game.js      # Lily-Pad Hop (number-line +, −, skip counting)
 ```
 
 ## Adding a New Game

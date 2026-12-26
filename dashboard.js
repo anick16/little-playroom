@@ -17,7 +17,9 @@ function buildHubLines(){
   star_dress: 'Fabulous! A dress-up star!',
   star_pet: 'All clean! A happy pet heart!',
   star_house: 'Hooray! Little House wish stars!',
-  star_bunny: 'Hooray! You found Bear\u2019s party invitations!'
+  star_bunny: 'Hooray! You found Bear\u2019s party invitations!',
+  star_train: 'Choo choo! You earned a golden train ticket!',
+  star_frog: 'Ribbit! You earned a golden pond star!'
  };
 }
 
@@ -252,8 +254,27 @@ const STAR_ITEMS = [
  { id: 'house_stars', key: 'house:stars', label: 'HOUSE', group: 'house', say: 'hub:star_house', bg: '#CDEBFA' },
  { id: 'bh_meadow', key: 'bunnyhop:meadow', label: 'MEADOW', group: 'bunnyhop', tint: '#5CC95B', say: 'hub:star_bunny', bg: '#D8F5D0' },
  { id: 'bh_beach', key: 'bunnyhop:beach', label: 'BEACH', group: 'bunnyhop', tint: '#FF9A3C', say: 'hub:star_bunny', bg: '#FFEBB8' },
- { id: 'bh_snow', key: 'bunnyhop:snow', label: 'SNOW', group: 'bunnyhop', tint: '#58B6F0', say: 'hub:star_bunny', bg: '#D6F0FF' }
+ { id: 'bh_snow', key: 'bunnyhop:snow', label: 'SNOW', group: 'bunnyhop', tint: '#58B6F0', say: 'hub:star_bunny', bg: '#D6F0FF' },
+ { id: 'nt_golden', key: 'numtrain:golden', label: 'TRAIN STAR', group: 'numtrain', say: 'hub:star_train', bg: '#FFE6D6' },
+ { id: 'lph_dragonfly', key: 'lilyhop:dragonfly', label: 'POND STAR', group: 'lilyhop', say: 'hub:star_frog', bg: '#D8F5E0' }
 ];
+
+function miniTrainSvg(){
+ return `<rect x="-26" y="-12" width="44" height="24" rx="5" fill="#E5432D" stroke="#A62A1B" stroke-width="2.5"/>` +
+  `<rect x="-26" y="-26" width="22" height="18" rx="4" fill="#E5432D" stroke="#A62A1B" stroke-width="2.5"/>` +
+  `<rect x="6" y="-24" width="10" height="14" rx="3" fill="#34508F"/>` +
+  `<path d="M18 0L30 12H18Z" fill="#FFCF33"/>` +
+  `<circle cx="-14" cy="14" r="7" fill="#34508F" stroke="#FFCF33" stroke-width="2.5"/>` +
+  `<circle cx="8" cy="14" r="7" fill="#34508F" stroke="#FFCF33" stroke-width="2.5"/>`;
+}
+
+function miniLilySvg(){
+ return `<ellipse cy="12" rx="28" ry="11" fill="#3FB35E" stroke="#24733B" stroke-width="2.5"/>` +
+  `<ellipse cx="-12" cy="-14" rx="14" ry="5" fill="#E6FAFF" stroke="#7ACCE6" stroke-width="1.5" transform="rotate(-18 -12 -14)"/>` +
+  `<ellipse cx="12" cy="-14" rx="14" ry="5" fill="#E6FAFF" stroke="#7ACCE6" stroke-width="1.5" transform="rotate(18 12 -14)"/>` +
+  `<rect x="-3" y="-20" width="6" height="24" rx="3" fill="#FFCF33" stroke="#C98A00" stroke-width="2"/>` +
+  `<circle cy="-22" r="5.5" fill="#FFCF33" stroke="#C98A00" stroke-width="2"/>`;
+}
 
 function miniDishSvg(id){
  if(id === 'pizza'){
@@ -363,6 +384,17 @@ function mount(ctx){
    `<rect x="${-v.W / 2}" y="${shelfY + 20}" width="${v.W}" height="6" fill="#59A899" opacity=".35"/>`;
  });
 
+ function ageColor(group){
+  return group === '5-7' ? '#E5533D' : group === '4-6' ? '#4B6BD6' : '#4FA89A';
+ }
+
+ const AGE_TABS = [
+  { id: 'all', label: 'ALL', color: '#34508F', bg: '#FFFFFF' },
+  { id: '2-4', label: 'AGES 2–4', color: '#4FA89A', bg: '#E6F7F4' },
+  { id: '4-6', label: 'AGES 4–6', color: '#4B6BD6', bg: '#E8EEFF' },
+  { id: '5-7', label: 'AGES 5–7', color: '#E5533D', bg: '#FFEBE6' }
+ ];
+
  function drawHome(){
   viewMode = 'home';
   if(progress) progress.syncFromSaves();
@@ -374,14 +406,21 @@ function mount(ctx){
   const wide = v.W >= 900;
   const showLabels = progress ? progress.getWordLabels() : true;
   const displayName = progress ? progress.getDisplayName() : '';
-  const allGames = Playroom.games;
-  let games = progress ? allGames.filter(g => !progress.isGameHidden(g.id)) : allGames;
-  if(!games.length) games = allGames;
+  const allGames = Playroom.games.slice().sort((a, b) => (a.ageMin || 2) - (b.ageMin || 2));
+  let visibleGames = progress ? allGames.filter(g => !progress.isGameHidden(g.id)) : allGames;
+  if(!visibleGames.length) visibleGames = allGames;
+
+  let activeAge = (progress && progress.getAgeFilter) ? progress.getAgeFilter() : 'all';
+  let games = activeAge === 'all' ? visibleGames : visibleGames.filter(g => g.ageGroup === activeAge);
+  if(!games.length){
+   activeAge = 'all';
+   games = visibleGames;
+  }
   const n = games.length;
 
   const shelfY = bottom - (wide ? 62 : 90);
-  const titleY = wide ? top + 108 : (v.k < .7 ? top + 208 : top + 132);
-  const titleSize = wide ? 78 : 66;
+  const titleY = wide ? top + 82 : (v.k < .7 ? top + 234 : top + 122);
+  const titleSize = wide ? 68 : (v.k < .7 ? 56 : 62);
 
   layers.stage.innerHTML = '';
   layers.cust.innerHTML = '';
@@ -426,16 +465,44 @@ function mount(ctx){
    titleY
   );
 
-  /* Responsive game cards grid — enlarges cards when fewer games are on the shelf */
-  const areaTop = titleY + (wide ? 48 : 68);
+  /* Age Range Filter Pills */
+  const filterY = titleY + (wide ? 44 : 50);
+  const availTabs = AGE_TABS.filter(tb => tb.id === 'all' || visibleGames.some(g => g.ageGroup === tb.id));
+  const pillGap = wide ? 14 : 12;
+  const pillH = wide ? 40 : 44;
+  const pillW = Math.min(wide ? 148 : 172, (Math.min(v.W - 44, 780) - pillGap * (availTabs.length - 1)) / availTabs.length);
+  availTabs.forEach((tb, idx) => {
+   const px = (idx - (availTabs.length - 1) / 2) * (pillW + pillGap);
+   const isOn = activeAge === tb.id;
+   const cnt = tb.id === 'all' ? visibleGames.length : visibleGames.filter(g => g.ageGroup === tb.id).length;
+   const lbl = showLabels ? tb.label : (tb.id === 'all' ? `ALL (${cnt})` : tb.label.replace('AGES ', ''));
+   const fs = wide ? 16 : 17;
+   const pill = G(
+    layers.stage,
+    `<rect x="${(-pillW / 2).toFixed(1)}" y="${(-pillH / 2 + 3).toFixed(1)}" width="${pillW.toFixed(1)}" height="${pillH}" rx="${pillH / 2}" fill="#1E3266" opacity=".18"/>
+     <rect x="${(-pillW / 2).toFixed(1)}" y="${(-pillH / 2).toFixed(1)}" width="${pillW.toFixed(1)}" height="${pillH}" rx="${pillH / 2}" fill="${isOn ? tb.color : tb.bg}" stroke="${isOn ? '#FFCF33' : tb.color}" stroke-width="${isOn ? 3.5 : 2.5}"/>
+     <text y="${(fs * 0.35).toFixed(1)}" text-anchor="middle" font-size="${fs}" font-weight="900" fill="${isOn ? '#fff' : tb.color}" style="font-family:inherit;letter-spacing:.4px">${escapeXml(lbl)}</text>`,
+    px,
+    filterY
+   );
+   pill.style.cursor = 'pointer';
+   pill.btnRepeat = true;
+   pill.btn = () => {
+    if(progress && progress.setAgeFilter) progress.setAgeFilter(tb.id);
+    drawHome();
+   };
+  });
+
+  /* Responsive game cards grid — sorted by age range & enlarges cards when filtered */
+  const areaTop = filterY + pillH / 2 + (wide ? 22 : 28);
   const friendTop = shelfY - 165 * friendScale;
-  const areaBottom = friendTop - (wide ? 20 : 34);
-  const areaH = Math.max(260, areaBottom - areaTop);
+  const areaBottom = friendTop - (wide ? 16 : 30);
+  const areaH = Math.max(240, areaBottom - areaTop);
   const centerY = (areaTop + areaBottom) / 2;
 
-  const maxW = Math.min(v.W - 64, 1180);
-  const gapX = wide ? (n >= 7 ? 28 : 40) : 26;
-  const gapY = wide ? (n >= 7 ? 28 : 36) : 26;
+  const maxW = Math.min(v.W - 56, 1180);
+  const gapX = wide ? (n >= 7 ? 24 : 36) : 24;
+  const gapY = wide ? (n >= 7 ? 24 : 32) : 26;
 
   function cardSizeForCols(cCount, cap){
    const rCount = Math.ceil(n / cCount);
@@ -445,14 +512,14 @@ function mount(ctx){
   }
 
   let cols = 1;
-  let capW = n === 1 ? 390 : n === 2 ? 370 : 310;
+  let capW = n === 1 ? 380 : n === 2 ? 350 : 300;
   if(n === 1){
    cols = 1;
   }else if(n === 2){
    cols = cardSizeForCols(1, capW) > cardSizeForCols(2, capW) ? 1 : 2;
   }else{
    let bestSize = -1;
-   const maxCols = Math.min(n, 4);
+   const maxCols = wide ? Math.min(n, 5) : Math.min(n, 3);
    for(let c = 2; c <= maxCols; c++){
     const sz = cardSizeForCols(c, capW);
     if(sz > bestSize){
@@ -466,10 +533,10 @@ function mount(ctx){
   const cardW = cardSizeForCols(cols, capW);
   const cardH = n === 1 ? cardW * 1.06 : cardW * 1.08;
   const rx = Math.round(cardW * 0.13);
-  const innerSize = cardW * 0.78;
-  const innerY = -cardH * 0.1;
+  const innerSize = cardW * 0.76;
+  const innerY = -cardH * 0.08;
   const labelY = cardH * 0.37;
-  const iconScale = (cardW / 320) * 1.0;
+  const iconScale = (cardW / 325) * 1.0;
 
   const gridH = rows * cardH + (rows - 1) * gapY;
 
@@ -490,9 +557,9 @@ function mount(ctx){
    const isDailyGame = !!(daily && daily.gameId === game.id);
    const dailyCaught = isDailyGame && progress.isDailyCaught ? progress.isDailyCaught(daily.id) : false;
    const titleStr = showLabels ? game.title.toUpperCase() : game.title;
-   const availW = cardW - 22;
-   const baseLabelFs = Math.min(34, cardW * 0.115);
-   const cardLabelFs = Math.max(11, Math.min(baseLabelFs, availW / Math.max(1, titleStr.length * 0.66)));
+   const availW = cardW - 30;
+   const baseLabelFs = Math.min(32, cardW * 0.112);
+   const cardLabelFs = Math.max(11, Math.min(baseLabelFs, availW / Math.max(1, titleStr.length * 0.69)));
    const badgeScale = Math.max(0.72, Math.min(1, cardW / 230));
    const badgeHtml = hasNew
     ? `<g transform="translate(${(cardW / 2 - 22).toFixed(1)} ${(-cardH / 2 + 12).toFixed(1)}) scale(${badgeScale.toFixed(2)})">${newRibbonSvg(showLabels)}</g>`
@@ -500,6 +567,14 @@ function mount(ctx){
    const dailyHtml = isDailyGame
     ? `<g transform="translate(${(-cardW / 2 + 28).toFixed(1)} ${(-cardH / 2 + 14).toFixed(1)}) scale(${badgeScale.toFixed(2)})">${dailyBadgeSvg(showLabels, dailyCaught)}</g>`
     : '';
+   const ageTag = game.ageLabel || '2–4';
+   const ageCol = ageColor(game.ageGroup);
+   const ageScale = Math.max(0.78, Math.min(1.05, cardW / 220));
+   const ageBadgeHtml =
+    `<g transform="translate(0 ${(-cardH / 2 + 2).toFixed(1)}) scale(${ageScale.toFixed(2)})">
+      <rect x="-27" y="-12" width="54" height="24" rx="12" fill="${ageCol}" stroke="#fff" stroke-width="2.5"/>
+      <text y="5" text-anchor="middle" font-size="13.5" font-weight="900" fill="#fff" style="font-family:inherit">${escapeXml(ageTag)}</text>
+     </g>`;
 
    const cardHtml =
     `<g transform="translate(0 12)"><path d="${shadowD}" fill="#1E3266" opacity=".22"/></g>` +
@@ -507,6 +582,7 @@ function mount(ctx){
     `<circle cx="0" cy="${innerY}" r="${innerSize * 0.48}" fill="${bg}"/>` +
     `<g class="bob" style="animation-delay:${delay}s"><g transform="translate(0 ${innerY}) scale(${iconScale})">${game.iconSvg || ''}</g></g>` +
     `<text x="0" y="${labelY}" text-anchor="middle" font-size="${cardLabelFs.toFixed(1)}" font-weight="800" fill="#34508F" style="font-family:inherit">${escapeXml(titleStr)}</text>` +
+    ageBadgeHtml +
     badgeHtml +
     dailyHtml;
 
@@ -725,6 +801,22 @@ function mount(ctx){
       ? `<g transform="scale(${(s * 0.85).toFixed(2)})">${Playroom.bunnyHopArt.invitationSvg(1)}</g>`
       : starPath(artR * 0.65, item.tint || '#FFCF33');
      raw += `<g transform="translate(${(artR * 0.7).toFixed(1)} ${(-artR * 0.68).toFixed(1)})">${starPath(11, item.tint || '#FFCF33')}</g>`;
+    }else if(item.group === 'numtrain'){
+     const meta = progress ? progress.getTreasure('numtrain:golden') : null;
+     const tCount = meta && meta.count ? meta.count : 0;
+     raw = `<g transform="scale(${s.toFixed(2)})">${miniTrainSvg()}</g>` +
+      `<g transform="translate(${(artR * 0.72).toFixed(1)} ${(-artR * 0.7).toFixed(1)})">${starPath(14, '#FFCF33', '#D99B16')}</g>` +
+      (unlocked && tCount > 0
+       ? `<g transform="translate(${(-artR * 0.7).toFixed(1)} ${(-artR * 0.68).toFixed(1)})"><circle r="13" fill="#34508F" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="13" font-weight="800" fill="#FFCF33" style="font-family:inherit">${tCount}</text></g>`
+       : '');
+    }else if(item.group === 'lilyhop'){
+     const meta = progress ? progress.getTreasure('lilyhop:dragonfly') : null;
+     const lCount = meta && meta.count ? meta.count : 0;
+     raw = `<g transform="scale(${s.toFixed(2)})">${miniLilySvg()}</g>` +
+      `<g transform="translate(${(artR * 0.72).toFixed(1)} ${(-artR * 0.7).toFixed(1)})">${starPath(14, '#FFCF33', '#D99B16')}</g>` +
+      (unlocked && lCount > 0
+       ? `<g transform="translate(${(-artR * 0.7).toFixed(1)} ${(-artR * 0.68).toFixed(1)})"><circle r="13" fill="#34508F" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="13" font-weight="800" fill="#FFCF33" style="font-family:inherit">${lCount}</text></g>`
+       : '');
     }else{
      const meta = progress ? progress.getTreasure('house:stars') : null;
      const hCount = meta && meta.count ? meta.count : 0;

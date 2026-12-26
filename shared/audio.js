@@ -737,6 +737,45 @@ function initPanel(){
    settingsBox.append(bhSec);
   }
 
+  /* Number Games Level (Number Train & Lily-Pad Hop) */
+  if(progress && progress.getMathLevel){
+   const mathSec = document.createElement('section');
+   mathSec.className = 'section';
+   const mathHead = document.createElement('div');
+   mathHead.className = 'section-head';
+   const mathTitle = document.createElement('h2');
+   mathTitle.textContent = 'Number Games Level';
+   mathHead.append(mathTitle);
+   mathSec.append(mathHead);
+
+   const curLvl = progress.getMathLevel();
+   const mRow = document.createElement('div');
+   mRow.className = 'row';
+   const mLbl = document.createElement('span');
+   mLbl.textContent = 'Number Train & Lily-Pad Hop';
+   const mActs = document.createElement('div');
+   mActs.className = 'row-actions';
+   const levels = [
+    ['Starter (1–10)', 'starter'],
+    ['Explorer (1–20)', 'explorer'],
+    ['Challenge (20 & ?)', 'challenge']
+   ];
+   levels.forEach(([txt, val]) => {
+    const b = document.createElement('button');
+    b.className = 'pill-btn' + (curLvl === val ? ' active' : '');
+    b.textContent = txt;
+    b.onclick = () => {
+     progress.setMathLevel(val);
+     renderSettings();
+     setMsg(`Number games level set to ${txt}.`, true);
+    };
+    mActs.append(b);
+   });
+   mRow.append(mLbl, mActs);
+   mathSec.append(mRow);
+   settingsBox.append(mathSec);
+  }
+
   /* 2. Game Shelf Rotation & Per-Game Reset */
   if(progress && Array.isArray(Playroom.games) && Playroom.games.length){
    const shelfSec = document.createElement('section');
@@ -753,7 +792,8 @@ function initPanel(){
    shelfHead.append(shelfTitle, shelfBadge);
    shelfSec.append(shelfHead);
 
-   for(const game of Playroom.games){
+   const sortedGames = Playroom.games.slice().sort((a, b) => (a.ageMin || 2) - (b.ageMin || 2));
+   for(const game of sortedGames){
     const r = document.createElement('div');
     r.className = 'row shelf-row';
 
@@ -781,7 +821,12 @@ function initPanel(){
     };
     const titleSpan = document.createElement('span');
     titleSpan.textContent = game.title;
-    label.append(cb, titleSpan);
+    const ageSpan = document.createElement('span');
+    ageSpan.className = 'badge';
+    ageSpan.style.flex = 'none';
+    ageSpan.style.minWidth = 'auto';
+    ageSpan.textContent = 'Ages ' + (game.ageLabel || '2–4');
+    label.append(cb, titleSpan, ageSpan);
 
     const actions = document.createElement('div');
     actions.className = 'row-actions';

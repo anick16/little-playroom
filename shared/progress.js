@@ -19,11 +19,16 @@ const GAME_RESET_MAP = {
  'space-explorer': { storageKey: 'se-state-v1', prefix: 'space:' },
  'ocean-dive': { storageKey: 'od-state-v1', prefix: 'ocean:' },
  'bunny-hop': { storageKey: 'bh-state-v1', prefix: 'bunnyhop:' },
+ 'number-train': { storageKey: 'nt-state-v1', prefix: 'numtrain:' },
+ 'lily-pad-hop': { storageKey: 'lph-state-v1', prefix: 'lilyhop:' },
  'little-kitchen': { storageKey: null, prefix: 'kitchen:' },
  'dress-up': { storageKey: null, prefix: 'dress:' },
  'pet-care': { storageKey: null, prefix: 'pet:' },
  'little-house': { storageKey: 'lh-state', prefix: 'house:' }
 };
+
+const MATH_LEVELS = ['starter', 'explorer', 'challenge'];
+const AGE_FILTERS = ['all', '2-4', '4-6', '5-7'];
 
 const DAILY_SURPRISES = [
  { id: 'space_comet', gameId: 'space-explorer', scene: 'saturn', title: 'PURPLE COMET', shortText: 'Purple Comet near Saturn!', spoken: 'Yay! You caught the Purple Comet near Saturn!', badgeKey: 'daily:space_comet', icon: 'comet', color: '#B57CFF' },
@@ -45,6 +50,8 @@ function freshState(){
   pilotHats: {},
   wearPilotHat: true,
   bunnyHop: { speed: 1.0, jump: 1.0 },
+  mathLevel: 'explorer',
+  ageFilter: 'all',
   hiddenGames: {},
   badgeGames: {},
   treasures: {}
@@ -90,6 +97,12 @@ function loadState(){
   const jp = Number(parsed.bunnyHop.jump);
   if(Number.isFinite(sp)) base.bunnyHop.speed = Math.max(0.65, Math.min(1.4, sp));
   if(Number.isFinite(jp)) base.bunnyHop.jump = Math.max(0.75, Math.min(1.4, jp));
+ }
+ if(MATH_LEVELS.indexOf(parsed.mathLevel) >= 0){
+  base.mathLevel = parsed.mathLevel;
+ }
+ if(AGE_FILTERS.indexOf(parsed.ageFilter) >= 0){
+  base.ageFilter = parsed.ageFilter;
  }
  if(parsed.pilotHats && typeof parsed.pilotHats === 'object'){
   for(const k of Object.keys(parsed.pilotHats)){
@@ -235,6 +248,20 @@ function syncFromSaves(){
   }
  }
 
+ /* 5. Number Train (nt-state-v1) */
+ const nt = readJson('nt-state-v1');
+ if(nt && typeof nt === 'object' && (nt.tickets | 0) > 0){
+  const r = unlockInternal('numtrain:golden', { count: nt.tickets | 0 });
+  if(r && r.changed) changed = true;
+ }
+
+ /* 6. Lily-Pad Hop (lph-state-v1) */
+ const lph = readJson('lph-state-v1');
+ if(lph && typeof lph === 'object' && (lph.stars | 0) > 0){
+  const r = unlockInternal('lilyhop:dragonfly', { count: lph.stars | 0 });
+  if(r && r.changed) changed = true;
+ }
+
  if(changed){
   saveState();
   notify();
@@ -369,6 +396,24 @@ Playroom.progress = {
   saveState();
   notify();
   return { speed: state.bunnyHop.speed, jump: state.bunnyHop.jump };
+ },
+ getMathLevel: () => MATH_LEVELS.indexOf(state.mathLevel) >= 0 ? state.mathLevel : 'explorer',
+ setMathLevel(level){
+  if(MATH_LEVELS.indexOf(level) < 0) return state.mathLevel;
+  if(state.mathLevel === level) return state.mathLevel;
+  state.mathLevel = level;
+  saveState();
+  notify();
+  return state.mathLevel;
+ },
+ getAgeFilter: () => AGE_FILTERS.indexOf(state.ageFilter) >= 0 ? state.ageFilter : 'all',
+ setAgeFilter(filter){
+  if(AGE_FILTERS.indexOf(filter) < 0) return state.ageFilter;
+  if(state.ageFilter === filter) return state.ageFilter;
+  state.ageFilter = filter;
+  saveState();
+  notify();
+  return state.ageFilter;
  },
  onChange(fn){
   if(typeof fn !== 'function') return () => {};
