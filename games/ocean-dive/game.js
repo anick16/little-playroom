@@ -1489,7 +1489,7 @@ function enterDive(){
  ctx.idle();
 }
 
-/* ===== SCENE 2: Her Aquarium ===== */
+/* ===== SCENE 2: The Aquarium ===== */
 function enterAquarium(){
  sceneToken++;
  stopLoop();
@@ -2479,6 +2479,9 @@ Playroom.register({
  themeColor: '#1978B0',
  cardBg: '#BFEFFF',
  cardAccent: '#1E9AD6',
+ ageGroup: '4-6',
+ ageLabel: '4–6',
+ ageMin: 4,
  iconSvg: CARD_ICON_SVG,
  lines: LINES,
  mount,

@@ -65,6 +65,8 @@ let hinted = false;
 /* ===== Game Registry ===== */
 const games = [];
 
+const APP_TITLE = 'Little Playroom: free, ad-free games for young kids';
+
 function register(gameDef){
  if(!gameDef || !gameDef.id) throw new Error('Game definition must include an id');
  const prefix = gameDef.voicePrefix !== undefined ? gameDef.voicePrefix : gameDef.id + ':';
@@ -73,6 +75,9 @@ function register(gameDef){
   themeColor: gameDef.bg || '#CBE6F4',
   cardBg: '#FFEBB8',
   cardAccent: '#F7B32B',
+  ageGroup: '2-4',
+  ageLabel: '2–4',
+  ageMin: 2,
   iconSvg: '',
   lines: {},
   voicePrefix: prefix
@@ -411,7 +416,7 @@ function setDefs(html){
 function openDashboard(){
  unmountActive();
  resetStage();
- document.title = 'Little Playroom';
+ document.title = APP_TITLE;
  setTheme('#FFF4D6');
  if(Playroom.dashboard && typeof Playroom.dashboard.mount === 'function'){
   activeGame = Playroom.dashboard;
