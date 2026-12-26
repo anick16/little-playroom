@@ -16,7 +16,8 @@ function buildHubLines(){
   star_order: 'Super Chef! You counted the toppings perfectly!',
   star_dress: 'Fabulous! A dress-up star!',
   star_pet: 'All clean! A happy pet heart!',
-  star_house: 'Hooray! Little House wish stars!'
+  star_house: 'Hooray! Little House wish stars!',
+  star_bunny: 'Hooray! You found Bear\u2019s party invitations!'
  };
 }
 
@@ -248,7 +249,10 @@ const STAR_ITEMS = [
  { id: 'pet_bear', key: 'pet:bear', label: 'BEAR', group: 'pet', charId: 'bear', say: 'hub:star_pet', bg: '#D9F2EC' },
  { id: 'pet_bunny', key: 'pet:bunny', label: 'BUNNY', group: 'pet', charId: 'bunny', say: 'hub:star_pet', bg: '#D9F2EC' },
  { id: 'pet_frog', key: 'pet:frog', label: 'FROG', group: 'pet', charId: 'frog', say: 'hub:star_pet', bg: '#D9F2EC' },
- { id: 'house_stars', key: 'house:stars', label: 'HOUSE', group: 'house', say: 'hub:star_house', bg: '#CDEBFA' }
+ { id: 'house_stars', key: 'house:stars', label: 'HOUSE', group: 'house', say: 'hub:star_house', bg: '#CDEBFA' },
+ { id: 'bh_meadow', key: 'bunnyhop:meadow', label: 'MEADOW', group: 'bunnyhop', tint: '#5CC95B', say: 'hub:star_bunny', bg: '#D8F5D0' },
+ { id: 'bh_beach', key: 'bunnyhop:beach', label: 'BEACH', group: 'bunnyhop', tint: '#FF9A3C', say: 'hub:star_bunny', bg: '#FFEBB8' },
+ { id: 'bh_snow', key: 'bunnyhop:snow', label: 'SNOW', group: 'bunnyhop', tint: '#58B6F0', say: 'hub:star_bunny', bg: '#D6F0FF' }
 ];
 
 function miniDishSvg(id){
@@ -711,6 +715,11 @@ function mount(ctx){
      raw = ch
       ? `<g transform="translate(0 ${(artR * 0.62).toFixed(1)}) scale(${(s * 0.34).toFixed(2)})">${ch.render(false)}</g><g transform="translate(${(artR * 0.68).toFixed(1)} ${(-artR * 0.64).toFixed(1)})">${miniHeartSvg(11)}</g>`
       : miniHeartSvg(artR * 0.6);
+    }else if(item.group === 'bunnyhop'){
+     raw = (Playroom.bunnyHopArt && Playroom.bunnyHopArt.invitationSvg)
+      ? `<g transform="scale(${(s * 0.85).toFixed(2)})">${Playroom.bunnyHopArt.invitationSvg(1)}</g>`
+      : starPath(artR * 0.65, item.tint || '#FFCF33');
+     raw += `<g transform="translate(${(artR * 0.7).toFixed(1)} ${(-artR * 0.68).toFixed(1)})">${starPath(11, item.tint || '#FFCF33')}</g>`;
     }else{
      const meta = progress ? progress.getTreasure('house:stars') : null;
      const hCount = meta && meta.count ? meta.count : 0;

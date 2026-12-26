@@ -1,5 +1,5 @@
 // Network first with 1.5s timeout so updates show up without stalling offline/weak Wi-Fi.
-const C = 'little-playroom-11';
+const C = 'little-playroom-12';
 const NETWORK_TIMEOUT_MS = 1500;
 const ASSETS = [
  './',
@@ -25,7 +25,10 @@ const ASSETS = [
  'games/space-explorer/game.js',
  'games/ocean-dive/data.js',
  'games/ocean-dive/art.js',
- 'games/ocean-dive/game.js'
+ 'games/ocean-dive/game.js',
+ 'games/bunny-hop/data.js',
+ 'games/bunny-hop/art.js',
+ 'games/bunny-hop/game.js'
 ];
 function fetchWithTimeout(request, ms){
  if(typeof AbortController === 'undefined') return fetch(request);

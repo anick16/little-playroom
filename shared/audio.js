@@ -695,6 +695,48 @@ function initPanel(){
 
   settingsBox.append(persSec);
 
+  /* Bunny Hop Speed & Jump Height Tuning */
+  if(progress && progress.getBunnyHopTuning){
+   const bhSec = document.createElement('section');
+   bhSec.className = 'section';
+   const bhHead = document.createElement('div');
+   bhHead.className = 'section-head';
+   const bhTitle = document.createElement('h2');
+   bhTitle.textContent = 'Bunny Hop Jump & Speed';
+   bhHead.append(bhTitle);
+   bhSec.append(bhHead);
+
+   const tuning = progress.getBunnyHopTuning();
+
+   const addPresetRow = (labelText, presets, curVal, key) => {
+    const r = document.createElement('div');
+    r.className = 'row';
+    const lbl = document.createElement('span');
+    lbl.textContent = labelText;
+    const acts = document.createElement('div');
+    acts.className = 'row-actions';
+    presets.forEach(([txt, val]) => {
+     const b = document.createElement('button');
+     b.className = 'pill-btn' + (Math.abs(curVal - val) < 0.03 ? ' active' : '');
+     b.textContent = txt;
+     b.onclick = () => {
+      const patch = {};
+      patch[key] = val;
+      progress.setBunnyHopTuning(patch);
+      renderSettings();
+      setMsg(`Bunny Hop ${key} set to ${txt}.`, true);
+     };
+     acts.append(b);
+    });
+    r.append(lbl, acts);
+    bhSec.append(r);
+   };
+
+   addPresetRow('Run speed', [['Slow (0.75×)', 0.75], ['Cozy (0.9×)', 0.9], ['Normal (1.0×)', 1.0], ['Fast (1.2×)', 1.2]], tuning.speed, 'speed');
+   addPresetRow('Jump height', [['Short (0.85×)', 0.85], ['Normal (1.0×)', 1.0], ['High (1.15×)', 1.15], ['Super (1.3×)', 1.3]], tuning.jump, 'jump');
+   settingsBox.append(bhSec);
+  }
+
   /* 2. Game Shelf Rotation & Per-Game Reset */
   if(progress && Array.isArray(Playroom.games) && Playroom.games.length){
    const shelfSec = document.createElement('section');

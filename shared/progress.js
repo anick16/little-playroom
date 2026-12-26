@@ -18,6 +18,7 @@ const DEFAULT_CUSTOM_PLANET = {
 const GAME_RESET_MAP = {
  'space-explorer': { storageKey: 'se-state-v1', prefix: 'space:' },
  'ocean-dive': { storageKey: 'od-state-v1', prefix: 'ocean:' },
+ 'bunny-hop': { storageKey: 'bh-state-v1', prefix: 'bunnyhop:' },
  'little-kitchen': { storageKey: null, prefix: 'kitchen:' },
  'dress-up': { storageKey: null, prefix: 'dress:' },
  'pet-care': { storageKey: null, prefix: 'pet:' },
@@ -43,6 +44,7 @@ function freshState(){
   dailyOffset: 0,
   pilotHats: {},
   wearPilotHat: true,
+  bunnyHop: { speed: 1.0, jump: 1.0 },
   hiddenGames: {},
   badgeGames: {},
   treasures: {}
@@ -83,6 +85,12 @@ function loadState(){
  base.wordLabels = parsed.wordLabels !== false;
  base.dailyOffset = Number.isFinite(parsed.dailyOffset) ? (parsed.dailyOffset | 0) : 0;
  base.wearPilotHat = parsed.wearPilotHat !== false;
+ if(parsed.bunnyHop && typeof parsed.bunnyHop === 'object'){
+  const sp = Number(parsed.bunnyHop.speed);
+  const jp = Number(parsed.bunnyHop.jump);
+  if(Number.isFinite(sp)) base.bunnyHop.speed = Math.max(0.65, Math.min(1.4, sp));
+  if(Number.isFinite(jp)) base.bunnyHop.jump = Math.max(0.75, Math.min(1.4, jp));
+ }
  if(parsed.pilotHats && typeof parsed.pilotHats === 'object'){
   for(const k of Object.keys(parsed.pilotHats)){
    if(typeof parsed.pilotHats[k] === 'string' && parsed.pilotHats[k]){
@@ -211,6 +219,22 @@ function syncFromSaves(){
   }
  }
 
+ /* 4. Bunny Hop Adventure (bh-state-v1) */
+ const bh = readJson('bh-state-v1');
+ if(bh && typeof bh === 'object'){
+  const comp = (bh.completed && typeof bh.completed === 'object') ? bh.completed : {};
+  const parties = (bh.parties && typeof bh.parties === 'object') ? bh.parties : {};
+  const worldMap = { meadow: ['m1', 'm2', 'm3'], beach: ['b1', 'b2', 'b3'], snow: ['s1', 's2', 's3'] };
+  for(const wId of Object.keys(worldMap)){
+   const count = worldMap[wId].filter(lid => !!comp[lid]).length;
+   const party = !!parties[wId];
+   if(count > 0 || party){
+    const r = unlockInternal('bunnyhop:' + wId, { count, party });
+    if(r && r.changed) changed = true;
+   }
+  }
+ }
+
  if(changed){
   saveState();
   notify();
@@ -328,6 +352,22 @@ Playroom.progress = {
   saveState();
   notify();
   return val;
+ },
+ getBunnyHopTuning: () => ({
+  speed: (state.bunnyHop && Number.isFinite(state.bunnyHop.speed)) ? state.bunnyHop.speed : 1.0,
+  jump: (state.bunnyHop && Number.isFinite(state.bunnyHop.jump)) ? state.bunnyHop.jump : 1.0
+ }),
+ setBunnyHopTuning(patch){
+  state.bunnyHop = state.bunnyHop || { speed: 1.0, jump: 1.0 };
+  if(patch && Number.isFinite(Number(patch.speed))){
+   state.bunnyHop.speed = Math.max(0.65, Math.min(1.4, Number(patch.speed)));
+  }
+  if(patch && Number.isFinite(Number(patch.jump))){
+   state.bunnyHop.jump = Math.max(0.75, Math.min(1.4, Number(patch.jump)));
+  }
+  saveState();
+  notify();
+  return { speed: state.bunnyHop.speed, jump: state.bunnyHop.jump };
  },
  onChange(fn){
   if(typeof fn !== 'function') return () => {};
