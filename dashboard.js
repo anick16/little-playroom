@@ -433,9 +433,9 @@ function mount(ctx){
   const areaH = Math.max(260, areaBottom - areaTop);
   const centerY = (areaTop + areaBottom) / 2;
 
-  const maxW = Math.min(v.W - 96, 1120);
-  const gapX = wide ? 44 : 34;
-  const gapY = wide ? 38 : 34;
+  const maxW = Math.min(v.W - 64, 1180);
+  const gapX = wide ? (n >= 7 ? 28 : 40) : 26;
+  const gapY = wide ? (n >= 7 ? 28 : 36) : 26;
 
   function cardSizeForCols(cCount, cap){
    const rCount = Math.ceil(n / cCount);
@@ -445,19 +445,21 @@ function mount(ctx){
   }
 
   let cols = 1;
-  let capW = 310;
+  let capW = n === 1 ? 390 : n === 2 ? 370 : 310;
   if(n === 1){
    cols = 1;
-   capW = 390;
   }else if(n === 2){
-   capW = 370;
    cols = cardSizeForCols(1, capW) > cardSizeForCols(2, capW) ? 1 : 2;
-  }else if(n === 3){
-   cols = wide ? 3 : 2;
-  }else if(n === 4){
-   cols = 2;
   }else{
-   cols = wide ? 3 : 2;
+   let bestSize = -1;
+   const maxCols = Math.min(n, 4);
+   for(let c = 2; c <= maxCols; c++){
+    const sz = cardSizeForCols(c, capW);
+    if(sz > bestSize){
+     bestSize = sz;
+     cols = c;
+    }
+   }
   }
 
   const rows = Math.ceil(n / cols);
@@ -467,7 +469,6 @@ function mount(ctx){
   const innerSize = cardW * 0.78;
   const innerY = -cardH * 0.1;
   const labelY = cardH * 0.37;
-  const labelSize = n <= 2 ? Math.max(28, Math.round(cardW * 0.115)) : Math.max(24, Math.round(cardW * 0.12));
   const iconScale = (cardW / 320) * 1.0;
 
   const gridH = rows * cardH + (rows - 1) * gapY;
@@ -489,11 +490,15 @@ function mount(ctx){
    const isDailyGame = !!(daily && daily.gameId === game.id);
    const dailyCaught = isDailyGame && progress.isDailyCaught ? progress.isDailyCaught(daily.id) : false;
    const titleStr = showLabels ? game.title.toUpperCase() : game.title;
+   const availW = cardW - 22;
+   const baseLabelFs = Math.min(34, cardW * 0.115);
+   const cardLabelFs = Math.max(11, Math.min(baseLabelFs, availW / Math.max(1, titleStr.length * 0.66)));
+   const badgeScale = Math.max(0.72, Math.min(1, cardW / 230));
    const badgeHtml = hasNew
-    ? `<g transform="translate(${(cardW / 2 - 22).toFixed(1)} ${(-cardH / 2 + 12).toFixed(1)})">${newRibbonSvg(showLabels)}</g>`
+    ? `<g transform="translate(${(cardW / 2 - 22).toFixed(1)} ${(-cardH / 2 + 12).toFixed(1)}) scale(${badgeScale.toFixed(2)})">${newRibbonSvg(showLabels)}</g>`
     : '';
    const dailyHtml = isDailyGame
-    ? `<g transform="translate(${(-cardW / 2 + 28).toFixed(1)} ${(-cardH / 2 + 14).toFixed(1)})">${dailyBadgeSvg(showLabels, dailyCaught)}</g>`
+    ? `<g transform="translate(${(-cardW / 2 + 28).toFixed(1)} ${(-cardH / 2 + 14).toFixed(1)}) scale(${badgeScale.toFixed(2)})">${dailyBadgeSvg(showLabels, dailyCaught)}</g>`
     : '';
 
    const cardHtml =
@@ -501,7 +506,7 @@ function mount(ctx){
     `<path d="${shadowD}" fill="#fff" stroke="${accent}" stroke-width="5"/>` +
     `<circle cx="0" cy="${innerY}" r="${innerSize * 0.48}" fill="${bg}"/>` +
     `<g class="bob" style="animation-delay:${delay}s"><g transform="translate(0 ${innerY}) scale(${iconScale})">${game.iconSvg || ''}</g></g>` +
-    `<text x="0" y="${labelY}" text-anchor="middle" font-size="${labelSize}" font-weight="800" fill="#34508F" style="font-family:inherit">${escapeXml(titleStr)}</text>` +
+    `<text x="0" y="${labelY}" text-anchor="middle" font-size="${cardLabelFs.toFixed(1)}" font-weight="800" fill="#34508F" style="font-family:inherit">${escapeXml(titleStr)}</text>` +
     badgeHtml +
     dailyHtml;
 

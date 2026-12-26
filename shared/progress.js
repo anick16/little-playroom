@@ -320,7 +320,8 @@ Playroom.progress = {
  },
  DAILY_SURPRISES,
  getDailySurprise(){
-  const day = Math.floor(Date.now() / 86400000);
+  const now = new Date();
+  const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000); // changes at local midnight
   const len = DAILY_SURPRISES.length;
   const idx = ((day + (state.dailyOffset | 0)) % len + len) % len;
   return DAILY_SURPRISES[idx];

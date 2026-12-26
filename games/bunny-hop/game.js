@@ -308,7 +308,7 @@ function goHub(){
      <rect x="${(-cardW / 2).toFixed(1)}" y="${(-cardH / 2).toFixed(1)}" width="${cardW}" height="${cardH}" rx="28" fill="#FFFFFF" stroke="${w.accent}" stroke-width="5"/>
      <rect x="${(-cardW / 2 + 12).toFixed(1)}" y="${(-cardH / 2 + 12).toFixed(1)}" width="${cardW - 24}" height="${cardH - 24}" rx="20" fill="${w.cardBg}"/>
      <text x="${titleX}" y="${titleTextY}" text-anchor="middle" font-size="${wide ? 28 : 26}" font-weight="900" fill="#2A4678" style="font-family:inherit">${w.name}</text>
-     <g transform="translate(${wide ? (-cardW / 2 + 54) : (-cardW / 2 + 195)} ${wide ? (-cardH / 2 + 40) : -38})">
+     <g transform="translate(${wide ? -22 : (-cardW / 2 + 236)} ${wide ? (cardH * 0.41).toFixed(1) : 6})">
       <g transform="scale(.56)">${acornSvg(true)}</g>
       <text x="26" y="7" font-size="18" font-weight="900" fill="#7A4C1E" style="font-family:inherit">${acN}/9</text>
      </g>
@@ -452,12 +452,14 @@ function enterLevel(levelDef, opts = {}){
  };
  let lastSafe = { x: bunny.x, y: bunny.y };
  let rescuing = false;
+ let fallX = -9999;
+ let fallCount = 0;
  let rescueT = 0;
  let rescueFrom = { x: 0, y: 0 };
  let finished = false;
  let carrotCount = 0;
  let carrotCombo = 0;
- let camX = 0;
+ let camX = ctx.view.W / 2; // distance from the screen centre, so W / 2 puts the level start at the left edge
  let activeCave = null; // { id, returnX, returnY, carrots, acornPos, acornGot, acornIdx }
  let iceCd = 0;
  let bubbleCd = 0;
@@ -779,6 +781,18 @@ function enterLevel(levelDef, opts = {}){
   modalG._nextLid = nextLid;
  }
 
+ /* Bunny sits about a third of the way across, so the path ahead is visible */
+ function levelCam(v){
+  const maxCamX = Math.max(0, levelDef.length * TILE - v.W);
+  return ctx.clamp(bunny.x - v.W * 0.32, 0, maxCamX) + v.W / 2;
+ }
+
+ /* After three falls in one place, the bird sets Bunny down on the far side */
+ function nextSafeAfter(x){
+  const next = groundSegs.filter(g => g.x > x - TILE / 2).sort((a, b) => a.x - b.x || a.y - b.y)[0];
+  return next ? { x: next.x + Math.min(next.w / 2, 60), y: next.y } : null;
+ }
+
  let worldOriginY = 0;
  function computeLayout(){
   const v = ctx.view;
@@ -824,7 +838,7 @@ function enterLevel(levelDef, opts = {}){
     bunny.vy = 0;
     bunny.onGround = true;
    }
-   camX += (bunny.x - Math.max(-120, -v.W * 0.14) - camX) * Math.min(1, dt * 6);
+   camX += (levelCam(v) - camX) * Math.min(1, dt * 6);
    ctx.put(worldG, -camX, worldOriginY);
    return;
   }
@@ -980,6 +994,12 @@ function enterLevel(levelDef, opts = {}){
    rescuing = true;
    rescueT = 0;
    rescueFrom = { x: bunny.x, y: bunny.y };
+   fallCount = Math.abs(bunny.x - fallX) < 3 * TILE ? fallCount + 1 : 1;
+   fallX = bunny.x;
+   if(fallCount >= 3){
+    lastSafe = nextSafeAfter(bunny.x) || lastSafe;
+    fallCount = 0;
+   }
    sound.birdRescue();
    ctx.say('bird', true);
   }
@@ -1018,7 +1038,9 @@ function enterLevel(levelDef, opts = {}){
     exitCave();
    }
    bunnyG.innerHTML = `<g transform="translate(${bunny.x.toFixed(1)} ${bunny.y.toFixed(1)})">${bunnyRunnerSvg({ power: bunny.power, step: bunny.step, air: !bunny.onGround, facing: bunny.facing })}</g>`;
-   const caveCam = Math.max(0, Math.min(15 * TILE - v.W, bunny.x - v.W * 0.4));
+   const caveCam = v.W >= 15 * TILE
+    ? 7.5 * TILE
+    : ctx.clamp(bunny.x - v.W * 0.4, 0, 15 * TILE - v.W) + v.W / 2;
    camX += (caveCam - camX) * Math.min(1, dt * 6);
    ctx.put(worldG, -camX, worldOriginY);
    return;
@@ -1199,15 +1221,13 @@ function enterLevel(levelDef, opts = {}){
   bunnyG.innerHTML = `<g transform="translate(${bunny.x.toFixed(1)} ${bunny.y.toFixed(1)})">${bunnyRunnerSvg({ power: bunny.power, step: bunny.step, air: !bunny.onGround, facing: bunny.facing })}</g>`;
 
   /* Reach Finish Gate & Bear's Invitation! */
-  if(Math.abs(bunny.x - finishX) < 58 && Math.abs(bunny.y - finishY) < 120){
+  if(bunny.x > finishX - 58 && !rescuing){
    finishLevel();
    return;
   }
 
   /* Smooth camera follow */
-  const maxCamX = Math.max(0, levelDef.length * TILE - v.W);
-  const desiredCamX = ctx.clamp(bunny.x - v.W * 0.32, 0, maxCamX);
-  camX += (desiredCamX - camX) * Math.min(1, dt * 6.5);
+  camX += (levelCam(v) - camX) * Math.min(1, dt * 6.5);
   ctx.put(worldG, -camX, worldOriginY);
  });
 
