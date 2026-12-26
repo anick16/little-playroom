@@ -40,8 +40,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#FFF4D6;overscroll-beh
 #panel button:active{transform:translateY(1px)}
 #panel button.rec,#panel button.danger{background:#c8321f;border-color:#c8321f;color:#fff}
 #panel button.pill-btn.active{background:#FFCF33;border-color:#D99B16;color:#22304f}
-#panel .name-input{flex:1;min-width:180px;min-height:44px;padding:0 12px;border:2px solid #9db2c9;border-radius:12px;font:600 16px/1 inherit;font-family:inherit;color:#22304f;background:#fff;-webkit-user-select:text;user-select:text}
-#panel .name-input:focus{outline:none;border-color:#34508f}
+#panel .name-input,#panel .voice-select{flex:1;min-width:180px;min-height:44px;padding:0 12px;border:2px solid #9db2c9;border-radius:12px;font:600 16px/1 inherit;font-family:inherit;color:#22304f;background:#fff;-webkit-user-select:text;user-select:text}
+#panel .name-input:focus,#panel .voice-select:focus{outline:none;border-color:#34508f}
+#panel .voice-tip{margin:0;padding:8px 14px 12px;font-size:13.5px;line-height:1.4;color:#4a5e82;border-top:1px dashed #d5dfe8;background:#f9fbfd}
 #panel .shelf-toggle{flex:1;min-width:170px;display:flex;align-items:center;gap:10px;font-size:17px;font-weight:600;color:#22304f;cursor:pointer}
 #panel .shelf-toggle input[type="checkbox"]{width:22px;height:22px;accent-color:#34508f;cursor:pointer}
 #panel .top{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
