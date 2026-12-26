@@ -1,5 +1,5 @@
 // Network first with 1.5s timeout so updates show up without stalling offline/weak Wi-Fi.
-const C = 'little-playroom-20';
+const C = 'little-playroom-21';
 const AUDIO_CACHE = 'little-playroom-audio-v1';
 const NETWORK_TIMEOUT_MS = 1500;
 const ASSETS = [
@@ -61,7 +61,7 @@ self.addEventListener('fetch', e => {
     cache.match(e.request).then(cached => {
      if(cached) return cached;
      return fetchWithTimeout(e.request, NETWORK_TIMEOUT_MS).then(res => {
-      if(res && res.ok) cache.put(e.request, res.clone()).catch(() => {});
+      if(res && res.status === 200) cache.put(e.request, res.clone()).catch(() => {});
       return res;
      });
     })

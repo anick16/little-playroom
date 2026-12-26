@@ -351,9 +351,17 @@ function mount(ctx){
 
  setBackdrop(drawBackdrop);
 
- function speakCustom(text){
-  if(Playroom.audio && Playroom.audio.sayText){
-   Playroom.audio.sayText(text);
+ function numKey(n){
+  const k = 'num:' + (n | 0);
+  return (Playroom.voicePack && Playroom.voicePack[k]) ? k : null;
+ }
+
+ function speakSeq(keys, fallbackText){
+  const clean = keys.filter(Boolean);
+  if(clean.length && Playroom.audio && Playroom.audio.saySequence){
+   Playroom.audio.saySequence(clean, fallbackText);
+  }else if(fallbackText && Playroom.audio && Playroom.audio.sayText){
+   Playroom.audio.sayText(fallbackText);
   }
  }
 
@@ -731,11 +739,12 @@ function mount(ctx){
     if(round.caught >= round.targets.length){
      const seqText = round.targets.join(', ');
      showStatusPill(`Awesome! ${seqText}!`, '#DFF2E3', '#3FA34D', '#2B7A38');
-     completePond(`Ribbit! You counted by ${round.step}s: ${seqText}!`);
+     completePond(['lily-pad-hop:catch'], `Ribbit! You counted by ${round.step}s: ${seqText}!`);
     }else{
      busy = false;
      showStatusPill(`${to}! Hop +${round.step} again!`, '#FFF4CC', '#D99B16', '#7A4C00');
-     speakCustom(`${to}!`);
+     const nk = numKey(to);
+     speakSeq(nk ? [nk] : [], `${to}!`);
      idle();
     }
    });
@@ -753,7 +762,7 @@ function mount(ctx){
     nextPos > maxP ? 'That jumps off the pond! Try a smaller hop!' : 'Cannot hop below ' + minP + '! Try a smaller hop!',
     '#FFE6E3', '#E5432D', '#A62A1B'
    );
-   speakCustom('Try a smaller hop to stay on the lily pads!');
+   speakSeq(['op:smaller_hop'], 'Try a smaller hop to stay on the lily pads!');
    idle();
    return;
   }
@@ -771,9 +780,13 @@ function mount(ctx){
    if(round.pos === round.goal){
     const diff = Math.abs(round.goal - round.start);
     const word = round.mode === 'sub' ? 'minus' : 'plus';
+    const opKey = round.mode === 'sub' ? 'op:minus' : 'op:plus';
     const sym = round.mode === 'sub' ? '−' : '+';
     showStatusPill(`Ribbit! ${round.start} ${sym} ${diff} = ${round.goal}!`, '#DFF2E3', '#3FA34D', '#2B7A38');
-    completePond(`Ribbit! ${round.start} ${word} ${diff} equals ${round.goal}!`);
+    completePond(
+     ['lily-pad-hop:catch', numKey(round.start), opKey, numKey(diff), 'op:equals', numKey(round.goal)],
+     `Ribbit! ${round.start} ${word} ${diff} equals ${round.goal}!`
+    );
    }else if(round.mode === 'add' && round.pos > round.goal){
     busy = false;
     showStatusPill(`At ${round.pos}! Hop back ${round.pos - round.goal} to reach ${round.goal}`, '#FFE6E3', '#E5432D', '#A62A1B');
@@ -788,20 +801,21 @@ function mount(ctx){
     busy = false;
     const rem = Math.abs(round.goal - round.pos);
     showStatusPill(`Now on ${round.pos}! ${rem} more to ${round.goal}`, '#FFF4CC', '#D99B16', '#7A4C00');
-    speakCustom(`Now on ${round.pos}!`);
+    const nk = numKey(round.pos);
+    speakSeq(nk ? [nk] : [], `Now on ${round.pos}!`);
     idle();
    }
   });
  }
 
- function completePond(spokenRecap){
+ function completePond(seqKeys, fallbackRecap){
   busy = true;
   playRibbit();
   if(Playroom.audio && Playroom.audio.snd) Playroom.audio.snd.yay();
   const gp = padCoords.get(round.goal);
   if(gp) burst(gp.x, gp.y - 30, ['#FFCF33', '#6CBF5B', '#4CB5F5', '#F0507E', '#fff'], 18);
   if(dragonflyNode) dragonflyNode.remove();
-  speakCustom(spokenRecap);
+  speakSeq(seqKeys, fallbackRecap);
 
   st.ponds = (st.ponds | 0) + 1;
   roundIndex++;
@@ -873,11 +887,10 @@ function mount(ctx){
   if(announce){
    say(playMode);
   }else if(round.mode === 'skip'){
-   speakCustom(`Skip count by ${round.step}s!`);
-  }else if(round.mode === 'sub'){
-   speakCustom(`Start on ${round.start}. Hop back to ${round.goal}!`);
+   const sk = 'op:skip_' + round.step;
+   speakSeq((Playroom.voicePack && Playroom.voicePack[sk]) ? [sk] : ['lily-pad-hop:skip'], `Skip count by ${round.step}s!`);
   }else{
-   speakCustom(`Start on ${round.start}. Hop forward to ${round.goal}!`);
+   say(playMode);
   }
   idle();
  }

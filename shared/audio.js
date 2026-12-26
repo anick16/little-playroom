@@ -3,10 +3,27 @@
 
 const Playroom = window.Playroom = window.Playroom || {};
 
-/* ===== Web Audio synth & TTS warm-up ===== */
+/* ===== Web Audio synth, iOS Media Audio Element & TTS warm-up ===== */
 let ac;
 let cachedVoices = [];
 let ttsPrimed = false;
+const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+const mp3El = typeof Audio !== 'undefined' ? new Audio() : null;
+let mp3Unlocked = false;
+let mp3Active = false;
+if(mp3El){
+ mp3El.preload = 'auto';
+ try{ mp3El.setAttribute('playsinline', ''); }catch(e){}
+}
+
+function setAudioSessionPlayback(){
+ try{
+  if(navigator && navigator.audioSession && navigator.audioSession.type !== 'playback'){
+   navigator.audioSession.type = 'playback';
+  }
+ }catch(e){}
+}
+setAudioSessionPlayback();
 
 function loadVoices(){
  if(!('speechSynthesis' in window)) return [];
@@ -44,10 +61,27 @@ function primeTTS(){
 }
 
 function unlock(){
+ setAudioSessionPlayback();
  try{
   ac = ac || new (window.AudioContext || window.webkitAudioContext)();
   if(ac.state !== 'running') ac.resume();
  }catch(e){}
+ if(mp3El && !mp3Unlocked && !mp3Active){
+  mp3Unlocked = true;
+  try{
+   mp3El.src = SILENT_WAV;
+   const pr = mp3El.play();
+   if(pr && typeof pr.then === 'function'){
+    pr.then(() => {
+     if(!mp3Active && mp3El.src === SILENT_WAV){
+      try{ mp3El.pause(); }catch(e){}
+     }
+    }).catch(() => { mp3Unlocked = false; });
+   }
+  }catch(e){
+   mp3Unlocked = false;
+  }
+ }
  primeTTS();
 }
 
@@ -222,9 +256,61 @@ function splitClauses(text){
  return parts.map(p => p.trim()).filter(Boolean);
 }
 
+let lastSeq = null;
+let speakingTimer = null;
+
+function setSpeaking(on){
+ clearTimeout(speakingTimer);
+ speakingTimer = null;
+ const el = typeof document !== 'undefined' ? document.getElementById('say') : null;
+ if(!el) return;
+ el.classList.toggle('speaking', !!on);
+ if(on){
+  // Safety auto-clear in case browser misses onended
+  speakingTimer = setTimeout(() => {
+   el.classList.remove('speaking');
+  }, 12000);
+ }
+}
+
+function syncSoundUi(){
+ if(typeof document === 'undefined') return;
+ const sayBtn = document.getElementById('say');
+ const muteBtn = document.getElementById('mute');
+ const vtog = document.getElementById('vtog');
+ if(sayBtn){
+  sayBtn.classList.toggle('muted', !voiceOn);
+  sayBtn.setAttribute('aria-label', voiceOn ? 'Say it again' : 'Sound is off — tap to turn on and speak');
+ }
+ if(muteBtn){
+  muteBtn.classList.toggle('muted', !voiceOn);
+  muteBtn.setAttribute('aria-pressed', voiceOn ? 'false' : 'true');
+  muteBtn.setAttribute('aria-label', voiceOn ? 'Sound is on — tap to mute' : 'Sound is off — tap to unmute');
+  muteBtn.textContent = voiceOn ? 'ON' : 'OFF';
+ }
+ if(vtog){
+  vtog.textContent = 'Spoken prompts: ' + (voiceOn ? 'on' : 'off');
+ }
+}
+
+function setVoiceOn(on){
+ voiceOn = !!on;
+ try{ localStorage.setItem('voice', voiceOn ? 'on' : 'off'); }catch(e){}
+ if(!voiceOn) hush();
+ syncSoundUi();
+}
+
 function hush(){
+ sayNo++;
  clearTimeout(clauseTimer);
  clauseTimer = null;
+ setSpeaking(false);
+ if(mp3El){
+  mp3Active = false;
+  mp3El.onended = null;
+  mp3El.onerror = null;
+  try{ mp3El.pause(); }catch(e){}
+ }
  try{ playing && playing.stop(); }catch(e){}
  playing = null;
  if('speechSynthesis' in window){
@@ -245,7 +331,10 @@ function speakRaw(text, token){
  const myToken = token !== undefined ? token : sayNo;
 
  function speakNext(idx){
-  if(myToken !== sayNo || idx >= clauses.length) return;
+  if(myToken !== sayNo || idx >= clauses.length){
+   if(myToken === sayNo) setSpeaking(false);
+   return;
+  }
   const part = clauses[idx];
   const u = new SpeechSynthesisUtterance(part);
   u.lang = (chosen && chosen.lang) || 'en-US';
@@ -253,32 +342,39 @@ function speakRaw(text, token){
 
   const isExclaim = /!$/.test(part);
   const isQuestion = /\?$/.test(part);
-  // Avoid heavy pitch-shifting on neural/enhanced voices (prevents metallic artifacts)
   const baseRate = hiQual ? 0.98 : 0.96;
   const basePitch = hiQual ? 1.0 : 1.04;
   u.rate = Math.max(0.85, Math.min(1.08, baseRate + (isExclaim ? 0.02 : isQuestion ? -0.02 : 0)));
   u.pitch = Math.max(0.95, Math.min(1.12, basePitch + (isExclaim ? (hiQual ? 0.01 : 0.04) : 0)));
 
-  if(idx + 1 < clauses.length){
-   u.onend = () => {
-    if(myToken !== sayNo) return;
+  setSpeaking(true);
+  u.onend = () => {
+   if(myToken !== sayNo) return;
+   if(idx + 1 < clauses.length){
     clauseTimer = setTimeout(() => speakNext(idx + 1), 130);
-   };
-   u.onerror = () => {};
-  }
-  try{ speechSynthesis.speak(u); }catch(e){}
+   }else{
+    setSpeaking(false);
+   }
+  };
+  u.onerror = () => {
+   if(myToken === sayNo) setSpeaking(false);
+  };
+  try{ speechSynthesis.speak(u); }catch(e){ setSpeaking(false); }
  }
 
  speakNext(0);
 }
 
 function robot(fullKey, token){
- speakRaw(linesMap[fullKey], token);
+ const fallback = linesMap[fullKey] || (Playroom.voicePack && Playroom.voicePack[fullKey]);
+ speakRaw(fallback, token);
 }
 
 /* ===== Bundled Cheerful Storybook Voice Pack (lazy-loaded MP3s) ===== */
 const packBuffers = {};
+const packBlobUrls = {};
 const packInFlight = {};
+let tempClipBlobUrl = null;
 
 function keyToPackUrl(fullKey){
  const slug = String(fullKey || '').replace(/:/g, '__').replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -288,8 +384,11 @@ function keyToPackUrl(fullKey){
 function hasMatchingPackClip(fullKey){
  const pack = Playroom.voicePack;
  if(!pack || !Object.prototype.hasOwnProperty.call(pack, fullKey)) return false;
- // Skip bundled clip if prompt text was personalized (e.g. child's name)
- return pack[fullKey] === linesMap[fullKey];
+ // If registered in linesMap, skip bundled clip only if personalized (e.g. child's name)
+ if(Object.prototype.hasOwnProperty.call(linesMap, fullKey)){
+  return pack[fullKey] === linesMap[fullKey];
+ }
+ return true;
 }
 
 async function fetchPackBuffer(fullKey){
@@ -299,7 +398,7 @@ async function fetchPackBuffer(fullKey){
  const p = (async () => {
   const hasAbort = typeof AbortController !== 'undefined';
   const ctrl = hasAbort ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), 1800) : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
   try{
    const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
    if(!res || !res.ok) return null;
@@ -320,7 +419,70 @@ async function fetchPackBuffer(fullKey){
  return p;
 }
 
-async function playArrayBuffer(rawBuf, token){
+function getPackBlobUrl(fullKey, buf){
+ if(packBlobUrls[fullKey]) return packBlobUrls[fullKey];
+ if(typeof Blob === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) return null;
+ const u = URL.createObjectURL(new Blob([buf], { type: 'audio/mpeg' }));
+ packBlobUrls[fullKey] = u;
+ return u;
+}
+
+/* Play via HTMLAudioElement (plays on iOS media channel even with Silent Switch ON) */
+function playBlobOnEl(blobUrl, token, waitEnd){
+ if(!mp3El || !blobUrl) return Promise.resolve(false);
+ setAudioSessionPlayback();
+ return new Promise(resolve => {
+  let settled = false;
+  const done = ok => {
+   if(settled) return;
+   settled = true;
+   resolve(ok);
+  };
+  mp3Active = true;
+  mp3El.onended = () => {
+   mp3Active = false;
+   if(token === sayNo && !waitEnd) setSpeaking(false);
+   done(true);
+  };
+  mp3El.onerror = () => {
+   mp3Active = false;
+   if(token === sayNo) setSpeaking(false);
+   done(false);
+  };
+  try{
+   mp3El.pause();
+   mp3El.currentTime = 0;
+  }catch(e){}
+  mp3El.src = blobUrl;
+  try{
+   const pr = mp3El.play();
+   if(pr && typeof pr.then === 'function'){
+    pr.then(() => {
+     if(token !== sayNo){
+      mp3Active = false;
+      try{ mp3El.pause(); }catch(e){}
+      done(true);
+      return;
+     }
+     mp3Unlocked = true;
+     setSpeaking(true);
+     if(!waitEnd) done(true);
+    }).catch(() => {
+     mp3Active = false;
+     done(false);
+    });
+   }else{
+    setSpeaking(true);
+    if(!waitEnd) done(true);
+   }
+  }catch(e){
+   mp3Active = false;
+   done(false);
+  }
+ });
+}
+
+async function playArrayBuffer(rawBuf, token, waitEnd){
  if(!rawBuf) return false;
  if(!ac) unlock();
  if(!ac) return false;
@@ -329,42 +491,110 @@ async function playArrayBuffer(rawBuf, token){
    try{ await ac.resume(); }catch(e){}
   }
   const decoded = await ac.decodeAudioData(rawBuf.slice(0));
-  if(token !== sayNo) return true; // superseded cleanly
-  const s = ac.createBufferSource();
-  s.buffer = decoded;
-  s.connect(ac.destination);
-  s.start();
-  playing = s;
-  return true;
+  if(token !== sayNo) return true;
+  return await new Promise(resolve => {
+   const s = ac.createBufferSource();
+   s.buffer = decoded;
+   s.connect(ac.destination);
+   s.onended = () => {
+    if(playing === s) playing = null;
+    if(token === sayNo && !waitEnd) setSpeaking(false);
+    if(waitEnd) resolve(true);
+   };
+   setSpeaking(true);
+   s.start();
+   playing = s;
+   if(!waitEnd) resolve(true);
+  });
  }catch(e){
   return false;
  }
 }
 
-async function say(fullKey, force){
- last = fullKey;
- lastText = null;
- if(!voiceOn && !force) return;
- hush();
- const n = ++sayNo;
+function sniffMime(raw){
+ try{
+  const b = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+  if(b.length >= 4 && b[0] === 0x1A && b[1] === 0x45 && b[2] === 0xDF && b[3] === 0xA3) return 'audio/webm';
+  if(b.length >= 8 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70) return 'audio/mp4';
+  if(b.length >= 4 && b[0] === 0x4F && b[1] === 0x67 && b[2] === 0x67 && b[3] === 0x53) return 'audio/ogg';
+  if(b.length >= 4 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46) return 'audio/wav';
+ }catch(e){}
+ return 'audio/mpeg';
+}
+
+async function playKeyAudio(fullKey, token, waitEnd){
  // 1. Parent recording in IndexedDB always wins
  if(clips[fullKey]){
-  if(await playArrayBuffer(clips[fullKey], n)) return;
+  const raw = clips[fullKey];
+  if(typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL){
+   if(tempClipBlobUrl){ try{ URL.revokeObjectURL(tempClipBlobUrl); }catch(e){} tempClipBlobUrl = null; }
+   tempClipBlobUrl = URL.createObjectURL(new Blob([raw], { type: sniffMime(raw) }));
+   if(await playBlobOnEl(tempClipBlobUrl, token, waitEnd)) return true;
+   if(token !== sayNo) return true;
+  }
+  if(await playArrayBuffer(raw, token, waitEnd)) return true;
+  if(token !== sayNo) return true;
  }
  // 2. Built-in cheerful storybook MP3 (lazy-loaded & SW-cached on first play)
  if(hasMatchingPackClip(fullKey)){
   const buf = await fetchPackBuffer(fullKey);
-  if(n !== sayNo) return;
-  if(buf && await playArrayBuffer(buf, n)) return;
+  if(token !== sayNo) return true;
+  if(buf){
+   const bUrl = getPackBlobUrl(fullKey, buf);
+   if(bUrl && await playBlobOnEl(bUrl, token, waitEnd)) return true;
+   if(token !== sayNo) return true;
+   if(await playArrayBuffer(buf, token, waitEnd)) return true;
+   if(token !== sayNo) return true;
+  }
  }
- // 3. Upgraded Web Speech fallback (personalized names, dynamic math, or uncached offline)
+ return false;
+}
+
+async function say(fullKey, force){
+ last = fullKey;
+ lastText = null;
+ lastSeq = null;
+ if(!voiceOn && !force) return;
+ hush();
+ const n = ++sayNo;
+ if(await playKeyAudio(fullKey, n, false)) return;
  if(n !== sayNo) return;
  robot(fullKey, n);
+}
+
+async function saySequence(keys, fallbackText, force){
+ if(!Array.isArray(keys) || !keys.length){
+  if(fallbackText) sayText(fallbackText, force);
+  return;
+ }
+ lastSeq = { keys: keys.slice(), fallbackText: fallbackText || '' };
+ lastText = null;
+ if(!voiceOn && !force) return;
+ hush();
+ const n = ++sayNo;
+ // Pre-fetch all clips in parallel so transitions are seamless
+ const preloads = keys.map(k => (hasMatchingPackClip(k) && !clips[k]) ? fetchPackBuffer(k) : Promise.resolve(null));
+ await Promise.all(preloads);
+ if(n !== sayNo) return;
+ let playedAny = false;
+ for(let i = 0; i < keys.length; i++){
+  if(n !== sayNo) return;
+  const ok = await playKeyAudio(keys[i], n, true);
+  if(n !== sayNo) return;
+  if(ok){
+   playedAny = true;
+  }else if(!playedAny && fallbackText){
+   speakRaw(fallbackText, n);
+   return;
+  }
+ }
+ if(n === sayNo) setSpeaking(false);
 }
 
 function sayText(text, force){
  if(!text) return;
  lastText = text;
+ lastSeq = null;
  if(!voiceOn && !force) return;
  hush();
  const n = ++sayNo;
@@ -373,7 +603,9 @@ function sayText(text, force){
 
 function repeat(){
  unlock();
- if(lastText) sayText(lastText, true);
+ if(!voiceOn) setVoiceOn(true);
+ if(lastSeq) saySequence(lastSeq.keys, lastSeq.fallbackText, true);
+ else if(lastText) sayText(lastText, true);
  else say(last, true);
 }
 
@@ -392,22 +624,11 @@ async function playClip(fullKey, force){
  if(!voiceOn && !force) return false;
  last = fullKey;
  lastText = null;
- if(!ac) unlock();
- if(!ac) return false;
+ lastSeq = null;
+ unlock();
  hush();
  const n = ++sayNo;
- try{
-  const b = await ac.decodeAudioData(clips[fullKey].slice(0));
-  if(n !== sayNo) return false;
-  const s = ac.createBufferSource();
-  s.buffer = b;
-  s.connect(ac.destination);
-  s.start();
-  playing = s;
-  return true;
- }catch(e){
-  return false;
- }
+ return await playKeyAudio(fullKey, n, false);
 }
 
 /* ===== In-game Kid Mic recording (separate kid:* keys) ===== */
@@ -627,7 +848,7 @@ function initPanel(){
  };
 
  const updateToggle = () => {
-  vtog.textContent = 'Spoken prompts: ' + (voiceOn ? 'on' : 'off');
+  syncSoundUi();
  };
  const updateWordToggle = () => {
   if(!wtog) return;
@@ -637,10 +858,21 @@ function initPanel(){
  updateToggle();
  updateWordToggle();
 
+ const muteBtn = document.getElementById('mute');
+ if(muteBtn){
+  muteBtn.onclick = () => {
+   unlock();
+   const next = !voiceOn;
+   setVoiceOn(next);
+   if(next){
+    snd.pop();
+    repeat();
+   }
+  };
+ }
+
  vtog.onclick = () => {
-  voiceOn = !voiceOn;
-  try{ localStorage.setItem('voice', voiceOn ? 'on' : 'off'); }catch(e){}
-  updateToggle();
+  setVoiceOn(!voiceOn);
  };
 
  if(wtog){
@@ -1191,8 +1423,12 @@ Playroom.audio = {
  setLine,
  hush,
  say,
+ saySequence,
  sayText,
  repeat,
+ setVoiceOn,
+ isVoiceOn: () => voiceOn,
+ syncSoundUi,
  hasClip,
  playClip,
  deleteClip,
