@@ -419,8 +419,10 @@ function mount(ctx){
   const n = games.length;
 
   const shelfY = bottom - (wide ? 62 : 90);
-  const titleY = wide ? top + 82 : (v.k < .7 ? top + 234 : top + 122);
-  const titleSize = wide ? 68 : (v.k < .7 ? 56 : 62);
+  const titleY = wide ? top + 72 : (v.k < .7 ? top + 226 : top + 114);
+  const titleSize = wide ? 62 : (v.k < .7 ? 56 : 60);
+  const subtitleY = titleY + (wide ? 30 : (v.k < .7 ? 36 : 32));
+  const subtitleSize = wide ? 21 : (v.k < .7 ? 25 : 23);
 
   layers.stage.innerHTML = '';
   layers.cust.innerHTML = '';
@@ -457,16 +459,22 @@ function mount(ctx){
   chestNode.style.cursor = 'pointer';
   chestNode.btn = openTreasureBox;
 
-  /* Title */
+  /* Title & Subtitle */
   G(
    layers.stage,
    `<text text-anchor="middle" font-size="${titleSize}" font-weight="800" fill="#34508F" style="font-family:inherit">Little Playroom</text>`,
    0,
    titleY
   );
+  G(
+   layers.stage,
+   `<text text-anchor="middle" font-size="${subtitleSize}" font-weight="700" fill="#5670A3" style="font-family:inherit">Free, ad-free games for young kids</text>`,
+   0,
+   subtitleY
+  );
 
   /* Age Range Filter Pills */
-  const filterY = titleY + (wide ? 44 : 50);
+  const filterY = subtitleY + (wide ? 36 : 42);
   const availTabs = AGE_TABS.filter(tb => tb.id === 'all' || visibleGames.some(g => g.ageGroup === tb.id));
   const pillGap = wide ? 14 : 12;
   const pillH = wide ? 40 : 44;
