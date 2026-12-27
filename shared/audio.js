@@ -89,7 +89,7 @@ function unlock(){
 }
 
 function tone(f, d = .15, type = 'sine', v = .2, when = 0, to){
- if(!ac) return;
+ if(!ac || !voiceOn) return; // OFF means all sound, not only the voice
  const t = ac.currentTime + when;
  const o = ac.createOscillator();
  const g = ac.createGain();
@@ -104,7 +104,7 @@ function tone(f, d = .15, type = 'sine', v = .2, when = 0, to){
 }
 
 function noise(d = .15, f = 1500, v = .15){
- if(!ac) return;
+ if(!ac || !voiceOn) return;
  const n = ac.sampleRate * d | 0;
  const b = ac.createBuffer(1, n, ac.sampleRate);
  const c = b.getChannelData(0);
@@ -311,7 +311,7 @@ function syncSoundUi(){
   muteBtn.textContent = voiceOn ? 'ON' : 'OFF';
  }
  if(vtog){
-  vtog.textContent = 'Spoken prompts: ' + (voiceOn ? 'on' : 'off');
+  vtog.textContent = 'Sound: ' + (voiceOn ? 'on' : 'off');
  }
 }
 
@@ -586,11 +586,18 @@ async function playKeyAudio(fullKey, token, waitEnd){
  return false;
 }
 
+/* OFF means silent. Only the Grown-ups panel (preview a voice or recording) may play while off. */
+function muted(force){
+ if(voiceOn) return false;
+ const panel = typeof document !== 'undefined' ? document.getElementById('panel') : null;
+ return !(force && panel && !panel.hidden);
+}
+
 async function say(fullKey, force){
  last = fullKey;
  lastText = null;
  lastSeq = null;
- if(!voiceOn && !force) return;
+ if(muted(force)) return;
  hush();
  const n = ++sayNo;
  if(await playKeyAudio(fullKey, n, false)) return;
@@ -605,7 +612,7 @@ async function saySequence(keys, fallbackText, force){
  }
  lastSeq = { keys: keys.slice(), fallbackText: fallbackText || '' };
  lastText = null;
- if(!voiceOn && !force) return;
+ if(muted(force)) return;
  hush();
  const n = ++sayNo;
  // Pre-fetch all clips in parallel so transitions are seamless
@@ -631,7 +638,7 @@ function sayText(text, force){
  if(!text) return Promise.resolve();
  lastText = text;
  lastSeq = null;
- if(!voiceOn && !force) return Promise.resolve();
+ if(muted(force)) return Promise.resolve();
  hush();
  const n = ++sayNo;
  return speakRaw(text, n);
@@ -657,7 +664,7 @@ function deleteClip(fullKey){
 
 async function playClip(fullKey, force){
  if(!fullKey || !clips[fullKey]) return false;
- if(!voiceOn && !force) return false;
+ if(muted(force)) return false;
  last = fullKey;
  lastText = null;
  lastSeq = null;

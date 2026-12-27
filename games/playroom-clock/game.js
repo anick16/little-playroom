@@ -175,6 +175,7 @@ function clockFaceSvg(R, hour, minute, opts){
  const interactive = !!opts.interactive;
  const showMinHints = opts.showMinHints !== false;
  const showMinuteHand = true;
+ const markMinute = opts.markMinute !== false;
 
  let ticks = '';
  for(let i = 0; i < 60; i++){
@@ -205,7 +206,7 @@ function clockFaceSvg(R, hour, minute, opts){
    const mVal = (h % 12) * 5;
    const mStr = ':' + String(mVal).padStart(2, '0');
    const mFs = R * 0.088;
-   const isHighlighted = minute === mVal;
+   const isHighlighted = markMinute && minute === mVal;
    nums += `<g${interactive ? ` data-min="${mVal}" style="cursor:pointer"` : ''}>
     <circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${(R * 0.095).toFixed(1)}" fill="${isHighlighted ? '#2D7DD2' : '#EBF4FF'}" stroke="${isHighlighted ? '#FFCF33' : '#9EC6F2'}" stroke-width="2"/>
     <text x="${mx.toFixed(1)}" y="${(my + mFs * 0.35).toFixed(1)}" text-anchor="middle" font-size="${mFs.toFixed(1)}" font-weight="900" fill="${isHighlighted ? '#fff' : '#2D7DD2'}" style="font-family:inherit">${mStr}</text>
@@ -629,7 +630,9 @@ function mount(ctx){
   const showMinHints = round.mode !== 'oclock';
   clockGroup.innerHTML = clockFaceSvg(clockCenter.R, round.curH, round.curM, {
    interactive,
-   showMinHints
+   showMinHints,
+   // On the hardest level, lighting up the minute badge would give the answer away
+   markMinute: !(round.mode === 'read' && getMathLevel() === 'challenge')
   });
   if(liveReadoutGroup){
    if(round.mode === 'read'){
@@ -838,7 +841,8 @@ function mount(ctx){
   let deg = Math.atan2(dy, dx) * 180 / Math.PI + 90;
   if(deg < 0) deg += 360;
   if(hand === 'hour'){
-   const h = Math.round(deg / 30) % 12;
+   // The hour hand also creeps forward with the minutes, so take that off before rounding
+   const h = ((Math.round((deg - round.curM * .5) / 30) % 12) + 12) % 12;
    return h === 0 ? 12 : h;
   }
   const step = round.minStep || 15;

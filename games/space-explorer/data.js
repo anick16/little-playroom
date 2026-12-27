@@ -42,7 +42,7 @@ const WORLDS = {
   subtitle: '#1 FROM THE SUN',
   accent: '#C9D0DC',
   facts: [
-   'Mercury is the tiniest planet and zooms around the Sun like a super speedy race car! A whole year there is shorter than summer break!',
+   'Mercury is the tiniest planet and zooms around the Sun like a super speedy race car! A whole year there is only 88 days, so your birthday would come about every three months!',
    'Mercury has no blanket of air, so daytime is hotter than a pizza oven and bedtime is colder than a giant popsicle!',
    'Mercury is covered in bumpy round craters from space rocks playing cosmic dodgeball!'
   ]
@@ -81,7 +81,7 @@ const WORLDS = {
   subtitle: "EARTH'S MOON",
   accent: '#DCE2EE',
   facts: [
-   'Gravity on the Moon is super light! If you jumped there, you could leap right over a tall giraffe!',
+   'Gravity on the Moon is super light! If you jumped there, you could leap right over a pony!',
    'Footprints on the Moon stay there forever because there is no wind, no rain, and nobody sweeping with a broom!',
    'The Moon does not shine on its own! It acts like a giant space mirror bouncing sunshine down to us!'
   ]
