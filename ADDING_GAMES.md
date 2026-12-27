@@ -133,7 +133,7 @@ The main page (`index.html`) is plain HTML so search engines and AI assistants c
 | `art({ r, unlocked, meta })` | Draws the whole picture yourself instead of `icon()` |
 | `onTap(item, ui)` | Replaces the usual joke or cheer (`ui.showReward()`, `ui.showFact(...)`, `ui.clearToast()`) |
 
-Treasures share the **Stars** page. A game with lots of them can have its own page with `treasureTab` (see Space Explorer and Ocean Dive). The Stars page has 17 and fits about 20 on an iPad, so prefer one treasure per game with a count.
+Treasures share the **Stars** page. A game with lots of them can have its own page with `treasureTab` (see Space Explorer and Ocean Dive). The Stars page has 18 and fits about 20 on an iPad, so prefer one treasure per game with a count.
 
 ### Optional: Multi-File Plain-`<script>` Convention
 As games grow beyond ~1,000 lines, split them into plain `<script>` files (still zero-build, no ES modules needed) loaded in order:
@@ -177,4 +177,4 @@ if (Playroom.progress) {
 const showWords = Playroom.progress ? Playroom.progress.getWordLabels() : true;
 ```
 
-Prefixes already in use: `space:`, `ocean:`, `kitchen:`, `dress:`, `pet:`, `house:`, `bunnyhop:`, `numtrain:`, `lilyhop:`, `clock:`, `daily:`. Never rename a `save.key`, `prefix`, treasure `key` or joke/cheer `id` once it is live: children's saves and the voice clips are matched by them.
+Prefixes already in use: `space:`, `ocean:`, `kitchen:`, `dress:`, `pet:`, `house:`, `bunnyhop:`, `numtrain:`, `lilyhop:`, `clock:`, `zoom:`, `daily:`. Never rename a `save.key`, `prefix`, treasure `key` or joke/cheer `id` once it is live: children's saves and the voice clips are matched by them.

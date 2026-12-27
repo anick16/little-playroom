@@ -31,6 +31,7 @@ Installing it on your home screen gives you a full-screen app icon that works of
 ## Included Games
 
 - **Bunny Hop** — Run, hop, and glide through Meadow, Beach, and Snow to collect Bear's party invitations, find hidden golden acorns and surprise boxes, and build your own levels.
+- **Build & Zoom** — Build one of six vehicles (car, jeep, pickup, race car, garbage truck, fire truck) from wheels, extras and paint, then drive the Muddy Farm, Snowy Mountain or City at Night. Mud, snow and dark tunnels each need a different part, and the car waits kindly while you swap it. Has a mode where the car drives itself for little ones.
 - **Number Train** — Couple numbered freight cars with Bear to hit target sums, practice making 10/20 on a visual ten-frame, and solve equation tickets (ages 5–7).
 - **Lily-Pad Hop** — Leap Frog forward (`+`), backward (`−`), and skip-count (`2s`, `5s`, `10s`) along a numbered pond to catch golden dragonflies and glowing fireflies (ages 5–7).
 - **Playroom Clock** — Learn to tell time with color-coded analog and digital clocks, drag or tap the hour and minute hands for O'Clock, Half & Quarter, and Read the Clock rounds alongside Bear, Bunny, and Frog's daily routines (ages 5–7).
@@ -58,13 +59,13 @@ Hold the small **gear** button in the top-left corner of the Playroom home scree
 > Existing Little Kitchen recordings remain intact because `little-kitchen` uses `voicePrefix: ''` and keeps the same IndexedDB database (`little-kitchen`).
 
 ### Home Treasure Box
-Tap the shiny **Treasure Chest** on the teal shelf next to Bear, Bunny, and Frog to open the full-screen **Sticker & Keepsake Album** collecting rewards from all 10 games (tap unlocked keepsakes to hear themed jokes, growth-mindset cheers, and funny Space Explorer facts):
+Tap the shiny **Treasure Chest** on the teal shelf next to Bear, Bunny, and Frog to open the full-screen **Sticker & Keepsake Album** collecting rewards from all 11 games (tap unlocked keepsakes to hear themed jokes, growth-mindset cheers, and funny Space Explorer facts):
 - **Space:** Planet stickers + your custom silly planet
 - **Ocean:** Discovered sea creatures, underwater photos & rare surprises
-- **Stars:** Kitchen Chef Stars, Dress-Up Stars, Pet Care Hearts, Little House Wish Stars, Bunny Hop world keepsakes, Number Train Golden Tickets, Lily-Pad Hop Pond Stars & Playroom Clock Stars
+- **Stars:** Kitchen Chef Stars, Dress-Up Stars, Pet Care Hearts, Little House Wish Stars, Bunny Hop world keepsakes, Number Train Golden Tickets, Lily-Pad Hop Pond Stars, Playroom Clock Stars & Build & Zoom Cups
 - **Daily:** Daily surprise visitors caught in Space Explorer & Ocean Dive
 
-Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`, `bh-state-v1`, `nt-state-v1`, `lph-state-v1`, `pc-state-v1`) are automatically synced into `lp-progress-v1` with nothing lost.
+Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`, `bh-state-v1`, `nt-state-v1`, `lph-state-v1`, `pc-state-v1`, `bz-state-v1`) are automatically synced into `lp-progress-v1` with nothing lost.
 
 ## Folder Layout
 
@@ -96,6 +97,7 @@ Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`, `bh-state-v1`, `nt-sta
     ├── space-explorer/           # Space Explorer (data.js, art.js, game.js)
     ├── ocean-dive/               # Ocean Dive (data.js, art.js, game.js)
     ├── bunny-hop/                # Bunny Hop Adventure (data.js, art.js, game.js)
+    ├── build-and-zoom/           # Build & Zoom (data.js, art.js, game.js)
     ├── number-train/game.js      # Number Train (addition, Make 10, Add Up!)
     ├── lily-pad-hop/game.js      # Lily-Pad Hop (number-line +, −, skip counting)
     └── playroom-clock/game.js    # Playroom Clock (O'Clock, Half & Quarter, Read the Clock)

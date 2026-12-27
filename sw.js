@@ -1,6 +1,6 @@
 // Network first with 1.5s timeout so updates show up without stalling offline/weak Wi-Fi.
 importScripts('games/list.js'); // the same game list play/index.html uses
-const C = 'little-playroom-26';
+const C = 'little-playroom-27';
 const AUDIO_CACHE = 'little-playroom-audio-v2';
 const NETWORK_TIMEOUT_MS = 1500;
 const ASSETS = [
