@@ -51,6 +51,8 @@ function edges(){
 
 function clearScreen(){
  stopDriving();
+ if(Playroom.rewards && Playroom.rewards.cancel) Playroom.rewards.cancel();
+ if(Playroom.audio && Playroom.audio.hush) Playroom.audio.hush();
  ctx.clearAll();
  for(const k of ['stage', 'tray', 'cust', 'counter']) ctx.layers[k].innerHTML = '';
 }
@@ -63,9 +65,9 @@ function honk(body){
 
 /* ===== The garage ===== */
 function garageBackdrop(v, l){
- const top = -v.cy, bottom = v.H - v.cy, floor = bottom - 260;
+ const top = -v.cy, bottom = v.H - v.cy, floor = bottom - (v.W >= 860 ? 260 : 322);
  l.wall.innerHTML = `<rect x="${-v.W / 2}" y="${top}" width="${v.W}" height="${v.H}" fill="#CFE3F2"/>` +
-  Array.from({ length: 9 }, (_, i) => `<path d="M${-v.W / 2} ${floor - 44 - i * 92}H${v.W / 2}" stroke="#BCD5E8" stroke-width="5"/>`).join('') +
+  Array.from({ length: Math.max(9, Math.ceil((floor - top) / 92)) }, (_, i) => `<path d="M${-v.W / 2} ${floor - 44 - i * 92}H${v.W / 2}" stroke="#BCD5E8" stroke-width="5"/>`).join('') +
   `<rect x="${-v.W / 2}" y="${floor}" width="${v.W}" height="${bottom - floor}" fill="#7C8BA6"/><rect x="${-v.W / 2}" y="${floor}" width="${v.W}" height="12" fill="#66748F"/>`;
  l.counter.innerHTML = '';
 }
@@ -166,7 +168,7 @@ function drawPlaces(){
  G(layers.stage, text('Where to?', wide ? 54 : 56, '#2B3D6B'), 0, safeTop + 12);
  button(layers.stage, pill(270, 50, st.easy ? '#FFF2B8' : '#fff', st.easy ? '#F0A500' : '#34508F') + text(st.easy ? 'CAR DRIVES ITSELF' : 'I DRIVE', 20, '#34508F', 7), 0, safeTop + 66, 1, () => { st.easy = !st.easy; save(); drawPlaces(); });
 
- const cw = wide ? 290 : 660, ch = wide ? 330 : 236;
+ const cw = wide ? Math.min(290, (v.W - 88) / 3) : Math.min(660, v.W - 80), ch = wide ? 330 : 236;
  const mid = (safeTop + 100 + bottom - 90) / 2;
  PLACES.forEach((p, i) => {
   const x = wide ? (i - 1) * (cw + 26) : 0;
@@ -185,7 +187,7 @@ function drawPlaces(){
     <rect x="${-picW}" width="${picW * 2}" height="70" fill="${p.ground}"/><rect x="${-picW}" width="${picW * 2}" height="17" fill="${p.road}"/><g transform="translate(-8 8) scale(.46)">${art.carSvg(myCar())}</g></g></g>
    <g transform="translate(${tx} ${ty})">${text(p.label, wide ? 25 : 27, '#2B3D6B')}
     ${p.ahead.map((h, k) => `<g transform="translate(${(k - (p.ahead.length - 1) / 2) * 60} ${wide ? 42 : 48})">${art.hazardSvg(h)}</g>`).join('')}
-    ${st.done[p.id] ? `<g transform="translate(${wide ? 104 : 118} ${wide ? 42 : 48}) scale(.8)">${art.cupSvg()}</g>` : ''}</g>`, x, y, 1, () => drive(p));
+    ${st.done[p.id] ? `<g transform="translate(${wide ? cw * .36 : 118} ${wide ? 42 : 48}) scale(.8)">${art.cupSvg()}</g>` : ''}</g>`, x, y, 1, () => drive(p));
  });
 }
 
@@ -293,6 +295,8 @@ function drive(place){
 
  /* --- Buttons and counter --- */
  const hud = G(layers.stage, '', 0, 0);
+ const showHud = on => { hud.style.display = on ? '' : 'none'; };
+ let screenCfg = null;
  let pedal = null, counter = null;
  function drawHud(){
   const { v, wide, top, bottom } = edges();
@@ -301,7 +305,7 @@ function drive(place){
   drawCount();
   button(hud, `<circle cy="6" r="58" fill="#1E3266" opacity=".35"/><circle r="58" fill="#FFCF33" stroke="#fff" stroke-width="6"/><path d="M-30-9H-14L10-27V27L-14 9H-30Z" fill="${art.INK}"/><path d="M21-14Q29 0 21 14M31-24Q46 0 31 24" stroke="${art.INK}" stroke-width="6" fill="none" stroke-linecap="round"/>`, -v.W / 2 + 92, bottom - 92, 1, () => honk(car.body)).btnDebounce = 350;
   pedal = st.easy ? null : G(hud, `<circle cy="7" r="76" fill="#1E3266" opacity=".35"/><circle r="76" fill="#3FA34D" stroke="#fff" stroke-width="7"/>${text('GO', 50, '#fff', 18)}`, v.W / 2 - 112, bottom - 108);
-  if(stuck) hud.setAttribute('opacity', 0);
+  showHud(!stuck && !finished);
  }
  function drawCount(){
   counter.innerHTML = pill(150, 54, '#fff', '#34508F') + `<g transform="translate(-34 ${itemKind === 'star' ? 34 : 19}) scale(.56)">${art.itemSvg(itemKind)}</g>` + `<g transform="translate(26 0)">${text(got, 30, '#2B3D6B', 11)}</g>`;
@@ -315,7 +319,9 @@ function drive(place){
   stuck = z;
   tries = 0;
   holds.clear();
-  hud.setAttribute('opacity', 0);
+  keyGo = false;
+  showHud(false);
+  if(screenCfg) screenCfg.say = z.ask;
   ctx.say(z.ask);
   later(700, () => { if(stuck === z) showParts(false); });
  }
@@ -352,7 +358,8 @@ function drive(place){
   ctx.burst(home(), base() - 90, ['#FFCF33', '#fff', '#6FC3E8'], 14);
   ctx.say('fix_' + id);
   stuck = null;
-  hud.setAttribute('opacity', 1);
+  showHud(true);
+  if(screenCfg) screenCfg.say = st.easy ? 'easy' : 'drive';
   ctx.idle();
  }
 
@@ -373,7 +380,7 @@ function drive(place){
 
  function arrive(){
   finished = true;
-  hud.setAttribute('opacity', 0);
+  showHud(false);
   st.cups++;
   st.done[place.id]++;
   save();
@@ -482,7 +489,7 @@ function drive(place){
  }
  const h0 = z => z.stop;
 
- ctx.setScreen({
+ screenCfg = {
   say: st.easy ? 'easy' : 'drive',
   down(p, id){ if(finished || stuck) return; if(st.easy) honk(car.body); else holds.add(id); },
   up(p, id){ holds.delete(id); },
@@ -492,7 +499,8 @@ function drive(place){
    if(stuck){ const i = [...layers.tray.children].findIndex(g => g.key === stuck.need); return tries && i >= 0 ? [[layers.tray.children[i].p.x, view.ty]] : null; }
    return pedal && !going() ? [[pedal.p.x, pedal.p.y]] : null;
   }
- });
+ };
+ ctx.setScreen(screenCfg);
  drawHud();
 
  const onKey = on => e => { if(e.key === 'ArrowRight' || e.key === ' '){ e.preventDefault(); keyGo = on && !stuck; } };
