@@ -32,7 +32,7 @@ const SOLAR_ORDER = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', '
 const PLANET_IDS = ['mercury', 'venus', 'earth', 'moon', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
 const COUNT_WORDS = ['One!', 'Two!', 'Three!', 'Four!', 'Five!', 'Six!'];
 
-/* ===== World Metadata & 3 Rotating Fun Facts per World ===== */
+/* ===== World Metadata & 3 Rotating Funny Science Facts per World ===== */
 const WORLDS = {
  mercury: {
   id: 'mercury',
@@ -42,9 +42,9 @@ const WORLDS = {
   subtitle: '#1 FROM THE SUN',
   accent: '#C9D0DC',
   facts: [
-   'Mercury is the smallest planet in our solar system!',
-   'It zips around the Sun faster than every other planet.',
-   'Mercury is covered in dusty round craters from space rocks.'
+   'Mercury is the tiniest planet and zooms around the Sun like a super speedy race car! A whole year there is shorter than summer break!',
+   'Mercury has no blanket of air, so daytime is hotter than a pizza oven and bedtime is colder than a giant popsicle!',
+   'Mercury is covered in bumpy round craters from space rocks playing cosmic dodgeball!'
   ]
  },
  venus: {
@@ -55,9 +55,9 @@ const WORLDS = {
   subtitle: '#2 FROM THE SUN',
   accent: '#FFC65C',
   facts: [
-   'Venus is the hottest planet in the whole solar system!',
-   'Thick golden clouds cover Venus like a giant cozy blanket.',
-   'Venus spins backward compared to almost every other planet!'
+   'Venus is the hottest planet in space! It is so toasty you could bake a pizza just by setting it on a rock!',
+   'Venus spins backward like a silly dizzy top, so the Sun rises in the opposite spot every day!',
+   'Venus wears a super thick golden cloud coat that traps heat like a giant fluffy winter blanket!'
   ]
  },
  earth: {
@@ -68,9 +68,9 @@ const WORLDS = {
   subtitle: '#3 FROM THE SUN',
   accent: '#52C46B',
   facts: [
-   'Earth is our home, full of blue oceans and green trees!',
-   'It takes one whole day for Earth to spin around once.',
-   'Earth has air for breathing and just the right warmth for life.'
+   'Earth is our awesome home, and the only planet in the whole universe known to have puppies, puddles, and pizza!',
+   'Earth spins around like a giant merry-go-round once every day, giving us sunny playtime and starry nights!',
+   'More than half of Earth is covered in splashy blue oceans! It is basically a giant floating water park!'
   ]
  },
  moon: {
@@ -81,9 +81,9 @@ const WORLDS = {
   subtitle: "EARTH'S MOON",
   accent: '#DCE2EE',
   facts: [
-   'The Moon orbits around Earth every month!',
-   'Because gravity is light on the Moon, you can jump super high.',
-   'Footprints on the Moon stay there for millions of years because there is no wind!'
+   'Gravity on the Moon is super light! If you jumped there, you could leap right over a tall giraffe!',
+   'Footprints on the Moon stay there forever because there is no wind, no rain, and nobody sweeping with a broom!',
+   'The Moon does not shine on its own! It acts like a giant space mirror bouncing sunshine down to us!'
   ]
  },
  mars: {
@@ -94,9 +94,9 @@ const WORLDS = {
   subtitle: '#4 FROM THE SUN',
   accent: '#F07550',
   facts: [
-   'Mars is called the Red Planet because its dust looks rusty orange!',
-   'Mars has the tallest volcano in our solar system.',
-   'Real robot rovers roll around Mars taking photos and digging rocks!'
+   'Mars is bright rusty red because it is covered in iron dust, like a giant dusty red meatball in space!',
+   'Mars has a volcano three times taller than Mount Everest! That is one humongous mountain to climb!',
+   'Real robot rovers roll around Mars taking selfies, digging rocks, and leaving tire tracks in the red dust!'
   ]
  },
  jupiter: {
@@ -107,9 +107,9 @@ const WORLDS = {
   subtitle: '#5 FROM THE SUN',
   accent: '#E89B64',
   facts: [
-   'Jupiter is the biggest planet! Eleven Earths could fit across it.',
-   'The Great Red Spot is a giant swirling storm bigger than Earth!',
-   'Jupiter is a gas giant with fluffy striped clouds and no solid ground.'
+   'Jupiter is so humongous that more than a thousand Earths could fit inside it like marbles in a giant jar!',
+   'Jupiter\u2019s Great Red Spot is a swirly hurricane bigger than Earth that has been blowing for hundreds of years without getting tired!',
+   'Jupiter has no solid ground to stand on! It is a giant fluffy ball of swirling gas clouds!'
   ]
  },
  saturn: {
@@ -120,9 +120,9 @@ const WORLDS = {
   subtitle: '#6 FROM THE SUN',
   accent: '#F5D993',
   facts: [
-   'Saturn has wide, sparkly rings made of ice and shiny rocks!',
-   'Saturn is so light that it could float in a giant bathtub!',
-   'It takes Saturn almost thirty years to go around the Sun once.'
+   'Saturn is so surprisingly light that in a cosmic bathtub big enough, Saturn would actually float like a rubber ducky!',
+   'Saturn\u2019s glittery rings are made of billions of icy snowballs and shiny rocks zooming in a giant hula hoop!',
+   'A single year on Saturn takes almost thirty Earth years! Imagine waiting thirty years for your next birthday!'
   ]
  },
  uranus: {
@@ -133,9 +133,9 @@ const WORLDS = {
   subtitle: '#7 FROM THE SUN',
   accent: '#7CE8E8',
   facts: [
-   'Uranus rolls sideways like a bowling ball as it goes around the Sun!',
-   'Its pale blue-green color comes from icy clouds in the sky.',
-   'Uranus has skinny vertical rings that go up and down!'
+   'Uranus got tipped right over on its side, so it rolls around the Sun like a giant icy bowling ball!',
+   'Uranus smells a little bit like stinky rotten eggs up in its icy clouds! Good thing astronauts wear helmets!',
+   'Uranus has skinny rings that go straight up and down instead of sideways! What a silly rebel planet!'
   ]
  },
  neptune: {
@@ -146,9 +146,9 @@ const WORLDS = {
   subtitle: '#8 FROM THE SUN',
   accent: '#63A8FF',
   facts: [
-   'Neptune is the farthest big planet from the Sun and super chilly!',
-   'It has the fastest winds in our solar system.',
-   'Neptune is a bright deep blue ice giant with swirling white clouds.'
+   'Neptune has the wildest, fastest winds in the solar system! Hold onto your hat or it will blow right into next week!',
+   'Neptune is so far from the Sun that it takes one hundred and sixty five Earth years to go around just once!',
+   'Neptune is a chilly deep blue ice giant where scientists think it might even rain tiny sparkly diamonds!'
   ]
  },
  custom: {
@@ -159,9 +159,9 @@ const WORLDS = {
   subtitle: 'CUSTOM WORLD',
   accent: '#C49BFF',
   facts: [
-   'You built this silly planet all by yourself!',
-   'You can change its colors, patterns, rings, and alien friends anytime.',
-   'Tap Land Rocket to bounce around right on your own planet!'
+   'Scientists have never seen a planet this silly, because you invented it all by yourself!',
+   'Tap the colors, patterns, rings, and goofy aliens anytime to give your planet a wild new makeover!',
+   'Tap Land Rocket to bounce around on your very own world and make your aliens giggle!'
   ]
  }
 };

@@ -753,6 +753,20 @@ function mount(ctx){
  function showStarCelebration(){
   screenMode = 'star';
   busy = false;
+  if(Playroom.rewards && Playroom.rewards.renderStarCard){
+   Playroom.rewards.renderStarCard(ctx, {
+    theme: 'clock',
+    title: 'CLOCK STAR!',
+    countText: `Total Stars: ${st.stars}`,
+    primaryLabel: 'PLAY AGAIN!',
+    accent: '#F29B2E',
+    onPrimary: () => {
+     roundIndex = 0;
+     startRound(true);
+    }
+   });
+   return;
+  }
   layers.stage.innerHTML = '';
   layers.tray.innerHTML = '';
   layers.fx.innerHTML = '';

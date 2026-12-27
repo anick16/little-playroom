@@ -726,6 +726,7 @@ function mount(ctx){
    tg.btnRepeat = true;
    tg.btn = () => {
     if(activeTab !== tb.id){
+     clearTreasureToast();
      activeTab = tb.id;
      drawTreasureBox();
     }
@@ -891,20 +892,41 @@ function mount(ctx){
      Playroom.audio.say(lockKey, true);
      return;
     }
-    /* Pop bounce + confetti + voice recording/fact */
+    /* Pop bounce + confetti + themed joke / growth-mindset cheer / funny Space fact */
     g.innerHTML = `<g class="pop">${innerHtml}</g>`;
-    ctx.burst(ix, iy, ['#FFCF33', '#F0507E', '#6BE675', '#6EC4FF', '#fff'], 14);
+    if(ctx.burst) ctx.burst(ix, iy, ['#FFCF33', '#F0507E', '#6BE675', '#6EC4FF', '#fff'], 14);
     if(activeTab === 'daily'){
      Playroom.audio.snd.yay();
      if(Playroom.audio.sayText) Playroom.audio.sayText(item.spoken, true);
     }else if(activeTab === 'stars'){
-     Playroom.audio.snd.yay();
-     Playroom.audio.say(item.say, true);
+     const themeMap = {
+      chef: 'kitchen', chef_order: 'kitchen', dress: 'dress', pet: 'pet',
+      house: 'house', bunnyhop: 'bunny', numtrain: 'train', lilyhop: 'pond', clock: 'clock'
+     };
+     const rwTheme = themeMap[item.group] || 'clock';
+     if(Playroom.rewards){
+      const rw = Playroom.rewards.pick(rwTheme);
+      showTreasureReward(rw);
+     }else{
+      Playroom.audio.snd.yay();
+      Playroom.audio.say(item.say, true);
+     }
     }else if(activeTab === 'space'){
      Playroom.audio.snd.ding();
      const kidKey = 'kid:space:' + item.id;
      if(Playroom.audio.hasClip && Playroom.audio.hasClip(kidKey)){
+      clearTreasureToast();
       Playroom.audio.playClip(kidKey, true);
+     }else if(Playroom.spaceExplorer && Playroom.spaceExplorer.data && Playroom.spaceExplorer.data.WORLDS && Playroom.spaceExplorer.data.WORLDS[item.id]){
+      const w = Playroom.spaceExplorer.data.WORLDS[item.id];
+      const facts = w.facts || [];
+      if(facts.length){
+       const fi = (spaceFactCursor[item.id] || 0) % facts.length;
+       spaceFactCursor[item.id] = (fi + 1) % facts.length;
+       showTreasureFact(w.name + ' FACT!', facts[fi], 'sf:' + item.id + '_' + fi, 'bunny');
+      }else{
+       Playroom.audio.say(item.say, true);
+      }
      }else{
       Playroom.audio.say(item.say, true);
      }
@@ -912,13 +934,79 @@ function mount(ctx){
      Playroom.audio.snd.splash();
      const kidKey = 'kid:ocean:' + item.id;
      if(Playroom.audio.hasClip && Playroom.audio.hasClip(kidKey)){
+      clearTreasureToast();
       Playroom.audio.playClip(kidKey, true);
+     }else if(Playroom.rewards){
+      const rw = Playroom.rewards.pick('ocean');
+      showTreasureReward(rw);
      }else{
       Playroom.audio.say('ocean-dive:' + item.id, true);
      }
     }
    };
   });
+
+  // Floating toast host at bottom of Treasure Box album (tap to dismiss)
+  treasureToastHost = G(layers.fx, '', 0, panelBot - 58);
+  treasureToastHost.style.cursor = 'pointer';
+  treasureToastHost.btnRepeat = true;
+  treasureToastHost.btn = () => clearTreasureToast();
+ }
+
+ const spaceFactCursor = {};
+ let treasureToastHost = null;
+
+ function clearTreasureToast(){
+  if(Playroom.rewards && Playroom.rewards.cancel) Playroom.rewards.cancel();
+  if(treasureToastHost) treasureToastHost.innerHTML = '';
+ }
+
+ function showTreasureReward(rw){
+  if(!rw || !Playroom.rewards) return;
+  const v = Playroom.view;
+  const tw = Math.min(v.W - 44, 620);
+  const draw = revealed => {
+   if(!treasureToastHost) return;
+   treasureToastHost.innerHTML = Playroom.rewards.renderToastSvg({
+    width: tw,
+    kind: rw.kind,
+    char: rw.char,
+    setup: rw.setup,
+    punchline: rw.punchline,
+    text: rw.text,
+    revealed
+   });
+  };
+  draw(rw.kind !== 'joke');
+  Playroom.rewards.play(rw, {
+   force: true,
+   onPunchline: () => {
+    draw(true);
+    if(ctx.burst && treasureToastHost){
+     ctx.burst(0, treasureToastHost.p.y - 10, ['#FFCF33', '#FF79B0', '#7A4BD6', '#6BE675', '#fff'], 14);
+    }
+   }
+  });
+ }
+
+ function showTreasureFact(badge, text, clipKey, charId){
+  if(Playroom.rewards && Playroom.rewards.cancel) Playroom.rewards.cancel();
+  if(treasureToastHost && Playroom.rewards){
+   const v = Playroom.view;
+   const tw = Math.min(v.W - 44, 620);
+   treasureToastHost.innerHTML = Playroom.rewards.renderToastSvg({
+    width: tw,
+    kind: 'fact',
+    badge,
+    char: charId || 'bunny',
+    text
+   });
+  }
+  if(Playroom.audio && Playroom.audio.saySequence){
+   Playroom.audio.saySequence([clipKey], text, true);
+  }else if(Playroom.audio && Playroom.audio.sayText){
+   Playroom.audio.sayText(text, true);
+  }
  }
 
  function pickDefaultTab(){
@@ -939,6 +1027,7 @@ function mount(ctx){
  }
 
  function closeTreasureBox(){
+  clearTreasureToast();
   viewMode = 'home';
   drawHome();
   say('home');

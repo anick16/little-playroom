@@ -70,6 +70,18 @@ for (const s of scripts) {
     };
   }
 }
+if (ctx.Playroom && ctx.Playroom.rewards && ctx.Playroom.rewards.voiceLines) {
+  Object.assign(registered, ctx.Playroom.rewards.voiceLines());
+}
+if (ctx.Playroom && ctx.Playroom.spaceExplorer && ctx.Playroom.spaceExplorer.data && ctx.Playroom.spaceExplorer.data.WORLDS) {
+  const worlds = ctx.Playroom.spaceExplorer.data.WORLDS;
+  for (const wid of Object.keys(worlds)) {
+    const facts = worlds[wid].facts || [];
+    facts.forEach((f, idx) => {
+      registered['sf:' + wid + '_' + idx] = f;
+    });
+  }
+}
 process.stdout.write(JSON.stringify(registered));
 """
 
