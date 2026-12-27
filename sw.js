@@ -1,8 +1,10 @@
 // Network first with 1.5s timeout so updates show up without stalling offline/weak Wi-Fi.
 importScripts('games/list.js'); // the same game list play/index.html uses
-const C = 'little-playroom-27';
+const C = 'little-playroom-28';
 const AUDIO_CACHE = 'little-playroom-audio-v2';
 const NETWORK_TIMEOUT_MS = 1500;
+// Voice clips whose words changed. Saved copies are kept forever otherwise, so fetch these again.
+const CHANGED_CLIPS = ['audio/en/sf__mercury_0.mp3', 'audio/en/sf__moon_0.mp3'];
 const ASSETS = [
  './',
  'index.html',
@@ -28,13 +30,20 @@ function fetchWithTimeout(request, ms){
  if(request.mode !== 'navigate') opts.cache = 'no-cache'; // ask the server if it changed, never reuse an old copy blindly
  return fetch(request, opts).finally(() => clearTimeout(timer));
 }
+function refreshChangedClips(){
+ return caches.open(AUDIO_CACHE).then(cache => Promise.all(CHANGED_CLIPS.map(f =>
+  cache.match(f).then(old => old && fetch(f, { cache: 'reload' }).then(res => {
+   if(res.status === 200) return cache.put(f, res);
+  }))
+ ))).catch(() => {}); // offline: keep the old clip rather than none
+}
 self.addEventListener('install', e => {
  self.skipWaiting();
  // All or nothing: if a download fails, the old saved copy stays until next time
  e.waitUntil(caches.open(C).then(c => c.addAll(
   // 'reload' skips the browser's own cache, so old and new files never get mixed
   ASSETS.concat(self.Playroom.gameFiles()).map(f => new Request(f, { cache: 'reload' }))
- )));
+ )).then(refreshChangedClips));
 });
 self.addEventListener('activate', e => {
  e.waitUntil(

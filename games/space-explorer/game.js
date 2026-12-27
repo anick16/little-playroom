@@ -3197,11 +3197,20 @@ function enterPassport(returnTo = 'map'){
     cardInnerHtml = `<text y="${cLines.length >= 4 ? -36 : -26}" text-anchor="middle" font-size="18.5" font-weight="800" fill="#E8FFF0" style="font-family:inherit">${cSvg}</text>`;
    }
   }else{
-   const factLines = wrapTextLines(fact, maxChars, 4);
+   let factFs = 18.5;
+   let factDy = 23;
+   let factLines = wrapTextLines(fact, maxChars, 4);
+   if(Math.max(...factLines.map(ln => ln.length)) > maxChars + 4){
+    const compactChars = v.W >= 620 ? 48 : 38;
+    factFs = 15.5;
+    factLines = wrapTextLines(fact, compactChars, 5);
+    factDy = factLines.length >= 5 ? 18 : 19.5;
+   }
+   const factY = factLines.length >= 5 ? -44 : factLines.length >= 4 ? -36 : -26;
    const factTextSvg = factLines.map((ln, i) =>
-    `<tspan x="0" dy="${i === 0 ? 0 : 23}">${escapeXml(ln)}</tspan>`
+    `<tspan x="0" dy="${i === 0 ? 0 : factDy}">${escapeXml(ln)}</tspan>`
    ).join('');
-   cardInnerHtml = `<text y="${factLines.length >= 4 ? -36 : -26}" text-anchor="middle" font-size="18.5" font-weight="700" fill="#FFFFFF" style="font-family:inherit">${factTextSvg}</text>`;
+   cardInnerHtml = `<text y="${factY}" text-anchor="middle" font-size="${factFs}" font-weight="700" fill="#FFFFFF" style="font-family:inherit">${factTextSvg}</text>`;
   }
 
   const dotsHtml = [0, 1, 2].map(i =>
