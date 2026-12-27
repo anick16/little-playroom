@@ -133,3 +133,5 @@ play.home.lab {
 ## License
 
 Licensed under the [MIT License](LICENSE).
+
+Built-in English voice prompts in `audio/en/` were generated locally using the open-weight [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) model (`af_heart` voice), licensed under Apache 2.0 (see [audio/en/LICENSE.txt](audio/en/LICENSE.txt)).

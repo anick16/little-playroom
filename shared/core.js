@@ -224,38 +224,52 @@ function idle(){
  layers.hand.innerHTML = '';
  layers.hand.n = (layers.hand.n || 0) + 1;
  const e = epoch;
- idleT = setTimeout(() => {
-  if(e !== epoch || !cur || !cur.hint || drags.size) return;
-  const panel = $('panel');
-  if(panel && !panel.hidden) return;
-  const path = cur.hint();
-  if(!path || !path.length) return;
-  if(!hinted){
-   hinted = true;
-   if(cur.say){
-    const prefixed = activePrefix + cur.say;
-    const key = Playroom.audio.has(prefixed) ? prefixed : cur.say;
-    Playroom.audio.say(key);
+ function schedule(delay){
+  clearTimeout(idleT);
+  idleT = setTimeout(() => {
+   if(e !== epoch || !cur || !cur.hint || drags.size) return;
+   const panel = $('panel');
+   if(panel && !panel.hidden) return;
+   // Wait until active speech finishes + a quiet pause so long prompts never play twice in a row
+   if(Playroom.audio && Playroom.audio.isSpeaking && Playroom.audio.isSpeaking()){
+    schedule(2500);
+    return;
    }
-  }
-  layers.hand.innerHTML = HAND;
-  const n = layers.hand.n;
-  const t0 = performance.now();
-  (function go(t){
-   if(n !== layers.hand.n) return;
-   const u = ((t - t0) / 1500) % 1.25;
-   const a = Math.min(u, 1) * (path.length - 1);
-   const i = Math.min(a | 0, Math.max(0, path.length - 2));
-   const f = a - i;
-   if(path.length === 1){
-    put(layers.hand, path[0][0], path[0][1], 1 + .14 * Math.sin(t / 160));
-   }else{
-    put(layers.hand, path[i][0] + (path[i + 1][0] - path[i][0]) * f, path[i][1] + (path[i + 1][1] - path[i][1]) * f);
+   const sinceEnd = (Playroom.audio && Playroom.audio.msSinceSpeechEnd) ? Playroom.audio.msSinceSpeechEnd() : 99999;
+   if(sinceEnd < 4000){
+    schedule(Math.max(1200, 4500 - sinceEnd));
+    return;
    }
-   layers.hand.setAttribute('opacity', u > 1 && path.length > 1 ? .25 : 1);
-   requestAnimationFrame(go);
-  })(t0);
- }, 4500);
+   const path = cur.hint();
+   if(!path || !path.length) return;
+   if(!hinted){
+    hinted = true;
+    if(cur.say){
+     const prefixed = activePrefix + cur.say;
+     const key = Playroom.audio.has(prefixed) ? prefixed : cur.say;
+     Playroom.audio.say(key);
+    }
+   }
+   layers.hand.innerHTML = HAND;
+   const n = layers.hand.n;
+   const t0 = performance.now();
+   (function go(t){
+    if(n !== layers.hand.n) return;
+    const u = ((t - t0) / 1500) % 1.25;
+    const a = Math.min(u, 1) * (path.length - 1);
+    const i = Math.min(a | 0, Math.max(0, path.length - 2));
+    const f = a - i;
+    if(path.length === 1){
+     put(layers.hand, path[0][0], path[0][1], 1 + .14 * Math.sin(t / 160));
+    }else{
+     put(layers.hand, path[i][0] + (path[i + 1][0] - path[i][0]) * f, path[i][1] + (path[i + 1][1] - path[i][1]) * f);
+    }
+    layers.hand.setAttribute('opacity', u > 1 && path.length > 1 ? .25 : 1);
+    requestAnimationFrame(go);
+   })(t0);
+  }, delay);
+ }
+ schedule(4500);
 }
 
 const ring = (r, n = 14) => Array.from({ length: n + 1 }, (_, i) => [Math.cos(i / n * 6.283) * r, Math.sin(i / n * 6.283) * r]);

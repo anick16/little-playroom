@@ -99,7 +99,7 @@ function roundedRect(w, h, r){
  return `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}z`;
 }
 
-/* Subitizing dot layouts so kids can visually count 1..10 without clutter */
+/* Subitizing dot layouts for 1..10, plus exact 5-per-row grids for > 10 so dots always match the number */
 function dotPositions(n){
  if(n <= 0) return [];
  if(n === 1) return [[0, 0]];
@@ -111,19 +111,36 @@ function dotPositions(n){
  if(n === 7) return [[-22, -10], [-7, -10], [8, -10], [23, -10], [-14, 10], [0, 10], [14, 10]];
  if(n === 8) return [[-22, -10], [-7, -10], [8, -10], [23, -10], [-22, 10], [-7, 10], [8, 10], [23, 10]];
  if(n === 9) return [[-24, -10], [-12, -10], [0, -10], [12, -10], [24, -10], [-18, 10], [-6, 10], [6, 10], [18, 10]];
- // 10 (two neat rows of 5 = mini ten-frame!)
- return [
-  [-24, -10], [-12, -10], [0, -10], [12, -10], [24, -10],
-  [-24, 10], [-12, 10], [0, 10], [12, 10], [24, 10]
- ];
+ if(n === 10){
+  return [
+   [-24, -10], [-12, -10], [0, -10], [12, -10], [24, -10],
+   [-24, 10], [-12, 10], [0, 10], [12, 10], [24, 10]
+  ];
+ }
+ // 11..20: exact 5-column rows so counting dots always matches the car numeral
+ const cols = 5;
+ const rows = Math.ceil(n / cols);
+ const dx = 11.5;
+ const dy = rows >= 4 ? 7.6 : 9.2;
+ const pts = [];
+ for(let i = 0; i < n; i++){
+  const r = Math.floor(i / cols);
+  const c = i % cols;
+  const inRow = r === rows - 1 ? n - r * cols : cols;
+  const x = (c - (inRow - 1) / 2) * dx;
+  const y = (r - (rows - 1) / 2) * dy;
+  pts.push([Number(x.toFixed(1)), Number(y.toFixed(1))]);
+ }
+ return pts;
 }
 
 function cargoDotsSvg(n, dotColor){
- const count = Math.min(10, Math.max(0, n | 0));
+ const count = Math.max(0, n | 0);
  const pts = dotPositions(count);
- const r = count >= 9 ? 4.4 : count >= 7 ? 5.2 : 6.2;
+ const r = count > 15 ? 3.2 : count > 10 ? 3.7 : count >= 9 ? 4.4 : count >= 7 ? 5.2 : 6.2;
+ const sw = count > 10 ? 1.2 : 1.6;
  return pts.map(([dx, dy]) =>
-  `<circle cx="${dx}" cy="${dy}" r="${r}" fill="${dotColor || '#FFF8DC'}" stroke="#2B3D6B" stroke-width="1.6"/>`
+  `<circle cx="${dx}" cy="${dy}" r="${r}" fill="${dotColor || '#FFF8DC'}" stroke="#2B3D6B" stroke-width="${sw}"/>`
  ).join('');
 }
 
@@ -409,10 +426,12 @@ function mount(ctx){
  function speakSeq(keys, fallbackText){
   const clean = keys.filter(Boolean);
   if(clean.length && Playroom.audio && Playroom.audio.saySequence){
-   Playroom.audio.saySequence(clean, fallbackText);
-  }else if(fallbackText && Playroom.audio && Playroom.audio.sayText){
-   Playroom.audio.sayText(fallbackText);
+   return Playroom.audio.saySequence(clean, fallbackText);
   }
+  if(fallbackText && Playroom.audio && Playroom.audio.sayText){
+   return Playroom.audio.sayText(fallbackText);
+  }
+  return Promise.resolve();
  }
 
  /* ===== SCREEN 1: Station Menu ===== */
@@ -624,9 +643,12 @@ function mount(ctx){
   const v = Playroom.view;
   trainGroup.innerHTML = '';
 
+  const startCars = round.start > 10
+   ? [{ val: 10, removable: false }, { val: round.start - 10, removable: false }]
+   : [{ val: round.start, removable: false }];
   const cars = round.mode === 'addup'
    ? [{ val: round.a, removable: false }, { val: round.b, removable: false }]
-   : [{ val: round.start, removable: false }].concat(round.added.map((val, idx) => ({ val, removable: true, idx })));
+   : startCars.concat(round.added.map((val, idx) => ({ val, removable: true, idx })));
 
   // Engine at right-front heading right! Freight cars trail to the left of the engine.
   const carStep = 134;
@@ -692,12 +714,16 @@ function mount(ctx){
 
  function celebrateAndLaunch(seqKeys, fallbackRecap){
   busy = true;
+  const curRound = round;
   if(statusGroup) statusGroup.innerHTML = '';
   playWhistle();
   playChug();
   burst(0, trackY - 70, ['#FFCF33', '#F0507E', '#6CBF5B', '#4CB5F5', '#fff'], 18);
   puffSteam(120, trackY - 120);
-  speakSeq(seqKeys, fallbackRecap);
+  const speechDone = Promise.race([
+   speakSeq(seqKeys, fallbackRecap).catch(() => {}),
+   new Promise(resolve => later(resolve, 9000))
+  ]);
 
   st.trains = (st.trains | 0) + 1;
   roundIndex++;
@@ -711,19 +737,26 @@ function mount(ctx){
   saveState(st);
   drawPips(Array(ROUND_GOAL).fill('train'), Math.min(roundIndex, ROUND_GOAL));
 
-  // Roll the train joyfully off to the right!
-  later(() => {
-   const dist = Playroom.view.W + 320;
-   tween(1050, u => {
-    if(trainGroup) put(trainGroup, u * dist, trackY);
-   }, () => {
+  // Roll the train joyfully off to the right, and wait for speech to finish before advancing
+  const animDone = new Promise(resolve => {
+   later(() => {
+    const dist = Playroom.view.W + 320;
+    tween(1050, u => {
+     if(trainGroup) put(trainGroup, u * dist, trackY);
+    }, resolve);
+   }, 550);
+  });
+
+  Promise.all([animDone, speechDone]).then(() => {
+   later(() => {
+    if(screenMode !== 'play' || round !== curRound) return;
     if(wonTicket){
      showTicketCelebration();
     }else{
      startRound(false);
     }
-   });
-  }, 550);
+   }, 240);
+  });
  }
 
  function showTicketCelebration(){

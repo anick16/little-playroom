@@ -258,16 +258,25 @@ function splitClauses(text){
 
 let lastSeq = null;
 let speakingTimer = null;
+let isSpeakingNow = false;
+let lastSpokeEndAt = 0;
 
 function setSpeaking(on){
  clearTimeout(speakingTimer);
  speakingTimer = null;
+ const next = !!on;
+ if(isSpeakingNow && !next){
+  lastSpokeEndAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+ }
+ isSpeakingNow = next;
  const el = typeof document !== 'undefined' ? document.getElementById('say') : null;
  if(!el) return;
- el.classList.toggle('speaking', !!on);
- if(on){
+ el.classList.toggle('speaking', next);
+ if(next){
   // Safety auto-clear in case browser misses onended
   speakingTimer = setTimeout(() => {
+   isSpeakingNow = false;
+   lastSpokeEndAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
    el.classList.remove('speaking');
   }, 12000);
  }
@@ -323,46 +332,56 @@ function hush(){
 }
 
 function speakRaw(text, token){
- if(!text || !('speechSynthesis' in window)) return;
+ if(!text || !('speechSynthesis' in window)) return Promise.resolve();
  const clauses = splitClauses(text);
- if(!clauses.length) return;
+ if(!clauses.length) return Promise.resolve();
  const chosen = pickVoice();
  const hiQual = !!(chosen && HIGH_QUALITY_RE.test(chosen.name || ''));
  const myToken = token !== undefined ? token : sayNo;
 
- function speakNext(idx){
-  if(myToken !== sayNo || idx >= clauses.length){
+ return new Promise(resolve => {
+  let finished = false;
+  const finish = () => {
+   if(finished) return;
+   finished = true;
+   clearTimeout(guard);
    if(myToken === sayNo) setSpeaking(false);
-   return;
-  }
-  const part = clauses[idx];
-  const u = new SpeechSynthesisUtterance(part);
-  u.lang = (chosen && chosen.lang) || 'en-US';
-  if(chosen) u.voice = chosen;
+   resolve();
+  };
+  const guard = setTimeout(finish, Math.max(2500, Math.min(10000, text.length * 120)));
 
-  const isExclaim = /!$/.test(part);
-  const isQuestion = /\?$/.test(part);
-  const baseRate = hiQual ? 0.98 : 0.96;
-  const basePitch = hiQual ? 1.0 : 1.04;
-  u.rate = Math.max(0.85, Math.min(1.08, baseRate + (isExclaim ? 0.02 : isQuestion ? -0.02 : 0)));
-  u.pitch = Math.max(0.95, Math.min(1.12, basePitch + (isExclaim ? (hiQual ? 0.01 : 0.04) : 0)));
-
-  setSpeaking(true);
-  u.onend = () => {
-   if(myToken !== sayNo) return;
-   if(idx + 1 < clauses.length){
-    clauseTimer = setTimeout(() => speakNext(idx + 1), 130);
-   }else{
-    setSpeaking(false);
+  function speakNext(idx){
+   if(myToken !== sayNo || idx >= clauses.length){
+    finish();
+    return;
    }
-  };
-  u.onerror = () => {
-   if(myToken === sayNo) setSpeaking(false);
-  };
-  try{ speechSynthesis.speak(u); }catch(e){ setSpeaking(false); }
- }
+   const part = clauses[idx];
+   const u = new SpeechSynthesisUtterance(part);
+   u.lang = (chosen && chosen.lang) || 'en-US';
+   if(chosen) u.voice = chosen;
 
- speakNext(0);
+   const isExclaim = /!$/.test(part);
+   const isQuestion = /\?$/.test(part);
+   const baseRate = hiQual ? 0.98 : 0.96;
+   const basePitch = hiQual ? 1.0 : 1.04;
+   u.rate = Math.max(0.85, Math.min(1.08, baseRate + (isExclaim ? 0.02 : isQuestion ? -0.02 : 0)));
+   u.pitch = Math.max(0.95, Math.min(1.12, basePitch + (isExclaim ? (hiQual ? 0.01 : 0.04) : 0)));
+
+   setSpeaking(true);
+   u.onend = () => {
+    if(myToken !== sayNo){ finish(); return; }
+    if(idx + 1 < clauses.length){
+     clauseTimer = setTimeout(() => speakNext(idx + 1), 130);
+    }else{
+     finish();
+    }
+   };
+   u.onerror = () => finish();
+   try{ speechSynthesis.speak(u); }catch(e){ finish(); }
+  }
+
+  speakNext(0);
+ });
 }
 
 function robot(fullKey, token){
@@ -564,7 +583,7 @@ async function say(fullKey, force){
 
 async function saySequence(keys, fallbackText, force){
  if(!Array.isArray(keys) || !keys.length){
-  if(fallbackText) sayText(fallbackText, force);
+  if(fallbackText) return await sayText(fallbackText, force);
   return;
  }
  lastSeq = { keys: keys.slice(), fallbackText: fallbackText || '' };
@@ -584,7 +603,7 @@ async function saySequence(keys, fallbackText, force){
   if(ok){
    playedAny = true;
   }else if(!playedAny && fallbackText){
-   speakRaw(fallbackText, n);
+   await speakRaw(fallbackText, n);
    return;
   }
  }
@@ -592,13 +611,13 @@ async function saySequence(keys, fallbackText, force){
 }
 
 function sayText(text, force){
- if(!text) return;
+ if(!text) return Promise.resolve();
  lastText = text;
  lastSeq = null;
- if(!voiceOn && !force) return;
+ if(!voiceOn && !force) return Promise.resolve();
  hush();
  const n = ++sayNo;
- speakRaw(text, n);
+ return speakRaw(text, n);
 }
 
 function repeat(){
@@ -1428,6 +1447,8 @@ Playroom.audio = {
  repeat,
  setVoiceOn,
  isVoiceOn: () => voiceOn,
+ isSpeaking: () => isSpeakingNow,
+ msSinceSpeechEnd: () => lastSpokeEndAt ? ((typeof performance !== 'undefined' ? performance.now() : Date.now()) - lastSpokeEndAt) : 99999,
  syncSoundUi,
  hasClip,
  playClip,

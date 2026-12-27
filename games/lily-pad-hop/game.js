@@ -359,10 +359,12 @@ function mount(ctx){
  function speakSeq(keys, fallbackText){
   const clean = keys.filter(Boolean);
   if(clean.length && Playroom.audio && Playroom.audio.saySequence){
-   Playroom.audio.saySequence(clean, fallbackText);
-  }else if(fallbackText && Playroom.audio && Playroom.audio.sayText){
-   Playroom.audio.sayText(fallbackText);
+   return Playroom.audio.saySequence(clean, fallbackText);
   }
+  if(fallbackText && Playroom.audio && Playroom.audio.sayText){
+   return Playroom.audio.sayText(fallbackText);
+  }
+  return Promise.resolve();
  }
 
  /* ===== SCREEN 1: Pond Menu ===== */
@@ -810,12 +812,16 @@ function mount(ctx){
 
  function completePond(seqKeys, fallbackRecap){
   busy = true;
+  const curRound = round;
   playRibbit();
   if(Playroom.audio && Playroom.audio.snd) Playroom.audio.snd.yay();
   const gp = padCoords.get(round.goal);
   if(gp) burst(gp.x, gp.y - 30, ['#FFCF33', '#6CBF5B', '#4CB5F5', '#F0507E', '#fff'], 18);
   if(dragonflyNode) dragonflyNode.remove();
-  speakSeq(seqKeys, fallbackRecap);
+  const speechDone = Promise.race([
+   speakSeq(seqKeys, fallbackRecap).catch(() => {}),
+   new Promise(resolve => later(resolve, 9000))
+  ]);
 
   st.ponds = (st.ponds | 0) + 1;
   roundIndex++;
@@ -829,13 +835,17 @@ function mount(ctx){
   saveState(st);
   drawPips(Array(ROUND_GOAL).fill('hop'), Math.min(roundIndex, ROUND_GOAL));
 
-  later(() => {
-   if(wonStar){
-    showStarCelebration();
-   }else{
-    startRound(false);
-   }
-  }, 1500);
+  const minWait = new Promise(resolve => later(resolve, 1300));
+  Promise.all([minWait, speechDone]).then(() => {
+   later(() => {
+    if(screenMode !== 'play' || round !== curRound) return;
+    if(wonStar){
+     showStarCelebration();
+    }else{
+     startRound(false);
+    }
+   }, 240);
+  });
  }
 
  function showStarCelebration(){
