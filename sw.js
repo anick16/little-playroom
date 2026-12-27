@@ -1,6 +1,6 @@
 // Network first with 1.5s timeout so updates show up without stalling offline/weak Wi-Fi.
-const C = 'little-playroom-21';
-const AUDIO_CACHE = 'little-playroom-audio-v1';
+const C = 'little-playroom-22';
+const AUDIO_CACHE = 'little-playroom-audio-v2';
 const NETWORK_TIMEOUT_MS = 1500;
 const ASSETS = [
  './',
