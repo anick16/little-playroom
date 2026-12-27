@@ -3,6 +3,9 @@
 
 const Playroom = window.Playroom = window.Playroom || {};
 
+/* Address of a project file. Pages in a subfolder (play/) set Playroom.root = '../' */
+Playroom.asset = path => (Playroom.root || '') + path;
+
 /* ===== Web Audio synth, iOS Media Audio Element & TTS warm-up ===== */
 let ac;
 let cachedVoices = [];
@@ -407,7 +410,7 @@ let tempClipBlobUrl = null;
 
 function keyToPackUrl(fullKey){
  const slug = String(fullKey || '').replace(/:/g, '__').replace(/[^a-zA-Z0-9_-]/g, '_');
- return 'audio/en/' + slug + '.mp3';
+ return Playroom.asset('audio/en/' + slug + '.mp3');
 }
 
 function hasMatchingPackClip(fullKey){
@@ -573,6 +576,10 @@ async function playKeyAudio(fullKey, token, waitEnd){
    if(bUrl && await playBlobOnEl(bUrl, token, waitEnd)) return true;
    if(token !== sayNo) return true;
    if(await playArrayBuffer(buf, token, waitEnd)) return true;
+   if(token !== sayNo) return true;
+  }else if(location.protocol === 'file:'){
+   // Opened as a file, not from a web address: browsers block fetch(), but <audio> can still play the clip
+   if(await playBlobOnEl(keyToPackUrl(fullKey), token, waitEnd)) return true;
    if(token !== sayNo) return true;
   }
  }

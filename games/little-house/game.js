@@ -25,7 +25,7 @@ function mount(ctx){
  ctx.setScreen({ down(){}, move(){}, up(){}, layout(){}, hint: () => null });
  /* If Safari brings this page back from memory (edge swipe), show the dashboard again */
  addEventListener('pageshow', e => { if(e.persisted) ctx.goDashboard(); }, { once: true });
- location.href = URL_;
+ location.href = Playroom.asset(URL_);
 }
 
 function miniHouseSvg(){

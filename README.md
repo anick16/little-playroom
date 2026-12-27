@@ -4,19 +4,19 @@ A cozy, ad-free collection of mini-games for young kids (ages 2–7) — no acco
 
 ## Play Online
 
-**[https://littleplayroom.app/](https://littleplayroom.app/)**
+**[https://littleplayroom.app/play/](https://littleplayroom.app/play/)** (the games) — the main page, [littleplayroom.app](https://littleplayroom.app/), explains it all to parents.
 
 ### Add to Home Screen
 
 Installing it on your home screen gives you a full-screen app icon that works offline without browser bars.
 
 - **iPad / iPhone (Safari):**
-  1. Open [https://littleplayroom.app/](https://littleplayroom.app/) in **Safari**.
+  1. Open [https://littleplayroom.app/play/](https://littleplayroom.app/play/) in **Safari**.
   2. Tap the **Share** button (the square with an arrow pointing up).
   3. Scroll down and tap **Add to Home Screen**.
   4. Tap **Add**.
 - **Android (Chrome):**
-  1. Open [https://littleplayroom.app/](https://littleplayroom.app/) in **Chrome**.
+  1. Open [https://littleplayroom.app/play/](https://littleplayroom.app/play/) in **Chrome**.
   2. Tap the **three-dot menu (`⋮`)** in the corner.
   3. Tap **Add to Home screen** (or **Install app**).
 
@@ -70,7 +70,9 @@ Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`, `bh-state-v1`, `nt-sta
 
 ```text
 .
-├── index.html                    # Playroom shell, SVG layers, HUD & Grown-ups panel
+├── index.html                    # Parent page: what it is, the games by age, how to install
+├── site/                         # Pictures, font & styles for the parent page only
+├── play/index.html               # The games: Playroom shell, SVG layers, HUD & Grown-ups panel
 ├── dashboard.js                  # Game shelf, personalized Treasure Box & Keepsake Album
 ├── manifest.webmanifest          # PWA metadata ("Little Playroom")
 ├── sw.js                         # Network-first (1.5s timeout) service worker for offline play
@@ -109,7 +111,7 @@ Each game lives in its own folder at `games/<id>/game.js` and calls `Playroom.re
 python3 -m http.server 8080
 ```
 
-Open `http://localhost:8080` in a browser.
+Open `http://localhost:8080/play/` in a browser.
 
 ## Self-Hosting with Caddy
 
@@ -122,7 +124,7 @@ play.home.lab {
 	root * /var/www/little-playroom
 
 	# Check promptly for new games / SW updates
-	@nocache path /sw.js /manifest.webmanifest /index.html
+	@nocache path /sw.js /manifest.webmanifest / /index.html /play/ /play/index.html
 	header @nocache Cache-Control "no-cache"
 
 	file_server

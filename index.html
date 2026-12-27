@@ -2,81 +2,121 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Little Playroom: free, ad-free games for young kids</title>
-<meta name="description" content="Free, ad-free games for young kids. No accounts, works offline.">
-<meta property="og:title" content="Little Playroom: free, ad-free games for young kids">
-<meta property="og:description" content="Free, ad-free games for young kids. No accounts, works offline.">
-<meta property="og:image" content="https://littleplayroom.app/icon.png">
+<script>
+ /* Opened from a Home Screen icon: go straight to the games, so a child never lands on a page of text */
+ if(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) location.replace('play/');
+</script>
+<title>Little Playroom: free, ad-free games for ages 2 to 7</title>
+<meta name="description" content="Ten free games for children aged 2 to 7. No ads, no accounts, no timers and no losing. Plays in the browser on an iPad, tablet, phone or computer, and works offline.">
+<link rel="canonical" href="https://littleplayroom.app/">
+<meta property="og:title" content="Little Playroom: free, ad-free games for ages 2 to 7">
+<meta property="og:description" content="Ten free games for children aged 2 to 7. No ads, no accounts, no timers and no losing. Plays in the browser on an iPad, tablet, phone or computer, and works offline.">
+<meta property="og:image" content="https://littleplayroom.app/site/home.webp">
 <meta property="og:url" content="https://littleplayroom.app/">
 <meta property="og:type" content="website">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Playroom">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#FFF4D6">
+<meta name="theme-color" content="#FFCF33">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="shared/styles.css">
+<link rel="stylesheet" href="site/site.css">
 </head>
 <body>
-<svg id="s" xmlns="http://www.w3.org/2000/svg" aria-label="Little Playroom games">
- <defs id="shared-defs"></defs>
- <defs id="game-defs"></defs>
- <g id="wall"></g>
- <g id="cust"></g>
- <g id="counter"></g>
- <g id="stage"></g>
- <g id="tray"></g>
- <g id="fx"></g>
- <g id="hand" pointer-events="none"></g>
- <g id="pips"></g>
-</svg>
-<button class="hud" id="nav" aria-label="Back" hidden></button>
-<button class="hud" id="say" aria-label="Say it again">
- <svg viewBox="0 0 40 40">
-  <path class="spk-body" d="M4 14h8L22 5v30L12 26H4z" fill="#34508f"/>
-  <path class="spk-waves" d="M27 13q5 7 0 14M32 8q9 12 0 24" fill="none" stroke="#34508f" stroke-width="4" stroke-linecap="round"/>
-  <path class="spk-slash" d="M6 6L34 34" fill="none" stroke="#d93829" stroke-width="4.5" stroke-linecap="round"/>
- </svg>
-</button>
-<button class="hud-pill" id="mute" aria-label="Sound on or off" aria-pressed="false">ON</button>
-<button class="hud" id="gear" aria-label="Grown-ups: press and hold">
- <svg viewBox="0 0 40 40"><path d="M20 2v36M2 20h36M7 7l26 26M33 7L7 33" stroke="#34508f" stroke-width="7" stroke-linecap="round"/><circle cx="20" cy="20" r="12" fill="#34508f"/><circle cx="20" cy="20" r="5" fill="#fff"/></svg>
- <svg class="gear-ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="ring" cx="32" cy="32" r="28"/></svg>
-</button>
-<div id="panel" hidden><div>
- <h1>Grown-ups</h1>
- <p>Personalize your playroom, choose which games sit on the shelf, back up recordings, and record prompts in your own voice. Recordings stay on this device, so record inside the home screen app, not in a Safari tab.</p>
- <div class="top"><button id="close">Back to the game</button><button id="vtog"></button><button id="wtog"></button></div>
- <p id="msg" role="status"></p>
- <div id="settings"></div>
- <div id="rows"></div>
-</div></div>
-<script src="shared/characters.js"></script>
-<script src="shared/progress.js"></script>
-<script src="audio/en/pack.js"></script>
-<script src="shared/audio.js"></script>
-<script src="shared/rewards.js"></script>
-<script src="games/list.js"></script>
-<script src="shared/core.js"></script>
-<script src="dashboard.js"></script>
-<script>
- if(Playroom.start && Playroom.progress.registerSave && Playroom.rewards.add){
-  Playroom.start(); // loads every game in games/list.js, then opens the shelf
-  try{ sessionStorage.removeItem('lp-refresh'); }catch(e){}
- }else{
-  // The browser kept old copies of some files after an update: fetch fresh ones and reload, once
-  const files = [...document.querySelectorAll('script[src]')].map(s => s.src).concat(Playroom.gameScripts ? Playroom.gameScripts() : []);
-  let tried = true;
-  try{ tried = !!sessionStorage.getItem('lp-refresh'); sessionStorage.setItem('lp-refresh', '1'); }catch(e){}
-  if(!tried) Promise.all(files.map(f => fetch(f, { cache: 'reload' }).catch(() => {}))).then(() => location.reload()).catch(() => { if(Playroom.boot) Playroom.boot(); });
-  else if(Playroom.boot) Playroom.boot();
- }
- if('serviceWorker' in navigator && isSecureContext){
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(()=>{});
- }
-</script>
+<header class="hero">
+ <div class="wrap hero-grid">
+  <div class="hero-text">
+   <p class="brand"><img src="icon.png" width="44" height="44" alt="">Little Playroom</p>
+   <h1>Ten little games and nothing to buy</h1>
+   <p class="lead">I made these for my own daughter, and they’re free for your child too: no ads, no accounts, no timers, and no way to lose.</p>
+   <p class="actions"><a class="btn" href="play/">Play now</a><a class="textlink" href="#home-screen">Put it on your Home Screen</a></p>
+  </div>
+  <div class="hero-pic">
+   <div class="friends" aria-hidden="true"><img src="site/bear.svg" alt=""><img src="site/bunny.svg" alt=""><img src="site/frog.svg" alt=""></div>
+   <img class="screen" src="site/home.webp" width="1024" height="768" alt="The game shelf, with ten games to tap, three animal friends and a treasure chest">
+  </div>
+ </div>
+</header>
+<main>
+ <section class="wrap" id="games">
+  <h2>Find where your child is on the chart</h2>
+  <p class="intro">The ages are a guide, not a rule. You can show or hide any game, and number games have three levels.</p>
+  <div class="chart">
+   <section class="band a57">
+    <h3>Ages 5 to 7</h3>
+    <ul>
+     <li><img src="site/number-train.webp" width="560" height="420" loading="lazy" alt="Number Train being played"><div><h4>Number Train</h4><p>Couple freight cars until the train adds up. Tap or drag; if it’s too many, take one off.</p><p class="learn">Adding, making 10 and 20</p></div></li>
+     <li><img src="site/lily-pad-hop.webp" width="560" height="420" loading="lazy" alt="Lily-Pad Hop being played"><div><h4>Lily-Pad Hop</h4><p>Hop Frog along a numbered pond to reach the dragonfly, forwards, backwards or in jumps of 2, 5 and 10.</p><p class="learn">Adding, taking away, skip counting</p></div></li>
+     <li><img src="site/playroom-clock.webp" width="560" height="420" loading="lazy" alt="Playroom Clock being played"><div><h4>Playroom Clock</h4><p>Turn the red hour hand and the blue minute hand to match Bear’s day, from waking up to bedtime.</p><p class="learn">Telling the time</p></div></li>
+    </ul>
+   </section>
+   <section class="band a46">
+    <h3>Ages 4 to 6</h3>
+    <ul>
+     <li><img src="site/space-explorer.webp" width="560" height="420" loading="lazy" alt="Space Explorer being played"><div><h4>Space Explorer</h4><p>Fly a rocket around the planets, collect a sticker from each, and design a silly planet of your own.</p><p class="learn">Planets and funny facts</p></div></li>
+     <li><img src="site/ocean-dive.webp" width="560" height="420" loading="lazy" alt="Ocean Dive being played"><div><h4>Ocean Dive</h4><p>Steer a submarine from the sunny reef to the deep dark, feeding, finding and photographing sea animals.</p><p class="learn">Sea animals, exploring</p></div></li>
+     <li><img src="site/bunny-hop.webp" width="560" height="420" loading="lazy" alt="Bunny Hop being played"><div><h4>Bunny Hop</h4><p>Run and hop through meadow, beach and snow, then build your own level. Falling just means a gentle lift back.</p><p class="learn">Timing, making things</p></div></li>
+    </ul>
+   </section>
+   <section class="band a24">
+    <h3>Ages 2 to 4</h3>
+    <ul>
+     <li><img src="site/little-house.webp" width="560" height="420" loading="lazy" alt="Little House being played"><div><h4>Little House</h4><p>A pretend home to poke around in. Dress the friends, run the bath, tidy up, or grant a wish.</p><p class="learn">Pretend play</p></div></li>
+     <li><img src="site/dress-up.webp" width="560" height="420" loading="lazy" alt="Dress-Up being played"><div><h4>Dress-Up</h4><p>Hats, glasses and outfits for Bear, Bunny and Frog. The hat can come along in the rocket and submarine.</p><p class="learn">Choosing, colours</p></div></li>
+     <li><img src="site/pet-care.webp" width="560" height="420" loading="lazy" alt="Pet Care being played"><div><h4>Pet Care</h4><p>A muddy friend needs a wash, a dry, a brush and a treat.</p><p class="learn">Looking after others</p></div></li>
+     <li><img src="site/little-kitchen.webp" width="560" height="420" loading="lazy" alt="Little Kitchen being played"><div><h4>Little Kitchen</h4><p>Make pizza, pancakes or a cupcake the way a friend asked for it.</p><p class="learn">Counting toppings, following steps</p></div></li>
+    </ul>
+   </section>
+  </div>
+ </section>
+
+ <section class="sky" id="home-screen">
+  <div class="wrap">
+   <h2>Put it on your Home Screen</h2>
+   <p class="intro">It gets its own icon, fills the whole screen, and opens straight to the games.</p>
+   <div class="two">
+    <div>
+     <h3>iPad or iPhone</h3>
+     <ol>
+      <li>Open <a href="play/">the games</a> in Safari.</li>
+      <li>Tap the Share button, the square with an arrow pointing up.</li>
+      <li>Choose Add to Home Screen, then tap Add.</li>
+     </ol>
+    </div>
+    <div>
+     <h3>Android</h3>
+     <ol>
+      <li>Open <a href="play/">the games</a> in Chrome.</li>
+      <li>Tap the three-dot menu.</li>
+      <li>Choose Add to Home screen or Install app.</li>
+     </ol>
+    </div>
+   </div>
+   <p>Do this before your child starts collecting treasures. On an iPad or iPhone, the icon and Safari keep separate progress, so treasures won’t move from one to the other.</p>
+   <p>Open it once while you’re online and the games will also work on a plane or in the car. Each spoken line is saved the first time it plays, so let your child play a little before you leave.</p>
+  </div>
+ </section>
+
+ <section class="wrap" id="grown-ups">
+  <h2>For grown-ups</h2>
+  <div class="notes">
+   <div><h3>Settings your child won’t open by accident</h3><p>Hold the gear on the game shelf for two seconds. You can add your child’s name, choose which games show, set the number level, or start one game over.</p></div>
+   <div><h3>Your voice in the games</h3><p>In the same place you can record most of the spoken lines yourself, so it’s you saying “well done”.</p></div>
+   <div><h3>What I know about your child</h3><p>Nothing. Names, progress and recordings stay on your device, and there’s no tracking. The site is hosted by GitHub, which sees ordinary visitor details such as IP addresses, like any web host.</p></div>
+   <div><h3>If you clear your browser data</h3><p>Progress goes with it, because it’s only on your device. Recordings can be backed up from the settings.</p></div>
+  </div>
+ </section>
+
+ <section class="wood" id="make-a-game">
+  <div class="wrap">
+   <h2>Make a game for it</h2>
+   <p>Little Playroom is open source. A game is one folder of plain JavaScript and one line in a list, with no build tools. Keep your own copy, or send your game in and I’ll look through it before it goes on the shelf.</p>
+   <p class="actions"><a class="textlink" href="https://github.com/anick16/little-playroom/blob/main/ADDING_GAMES.md">How to add a game</a><a class="textlink" href="https://github.com/anick16/little-playroom">See the code on GitHub</a><a class="textlink" href="https://github.com/anick16/little-playroom/issues">Report a problem</a></p>
+  </div>
+ </section>
+</main>
+<footer class="wrap"><p>Free to use and share under the MIT License.</p><p><a class="btn" href="play/">Play now</a></p></footer>
 </body>
 </html>

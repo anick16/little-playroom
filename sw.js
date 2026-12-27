@@ -1,11 +1,13 @@
 // Network first with 1.5s timeout so updates show up without stalling offline/weak Wi-Fi.
-importScripts('games/list.js'); // the same game list index.html uses
-const C = 'little-playroom-25';
+importScripts('games/list.js'); // the same game list play/index.html uses
+const C = 'little-playroom-26';
 const AUDIO_CACHE = 'little-playroom-audio-v2';
 const NETWORK_TIMEOUT_MS = 1500;
 const ASSETS = [
  './',
  'index.html',
+ 'play/',
+ 'play/index.html',
  'manifest.webmanifest',
  'icon.png',
  'shared/styles.css',
@@ -73,7 +75,11 @@ self.addEventListener('fetch', e => {
     caches.match(e.request, { ignoreSearch: true }).then(r => {
      if(r) return r;
      if(e.request.mode === 'navigate'){
-      return caches.match('index.html').then(idx => idx || caches.match('./'));
+      const playUrl = new URL('play/', self.registration.scope);
+      if(url.origin === playUrl.origin && url.pathname === playUrl.pathname){
+       return caches.match('play/index.html');
+      }
+      return Response.redirect(playUrl.href); // unknown page while offline: go to the games
      }
      return caches.match(e.request);
     })
