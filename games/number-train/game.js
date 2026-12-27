@@ -401,9 +401,17 @@ function mount(ctx){
 
  setBackdrop(drawBackdrop);
 
- function speakCustom(text){
-  if(Playroom.audio && Playroom.audio.sayText){
-   Playroom.audio.sayText(text);
+ function numKey(n){
+  const k = 'num:' + (n | 0);
+  return (Playroom.voicePack && Playroom.voicePack[k]) ? k : null;
+ }
+
+ function speakSeq(keys, fallbackText){
+  const clean = keys.filter(Boolean);
+  if(clean.length && Playroom.audio && Playroom.audio.saySequence){
+   Playroom.audio.saySequence(clean, fallbackText);
+  }else if(fallbackText && Playroom.audio && Playroom.audio.sayText){
+   Playroom.audio.sayText(fallbackText);
   }
  }
 
@@ -682,14 +690,14 @@ function mount(ctx){
   }
  }
 
- function celebrateAndLaunch(spokenRecap){
+ function celebrateAndLaunch(seqKeys, fallbackRecap){
   busy = true;
   if(statusGroup) statusGroup.innerHTML = '';
   playWhistle();
   playChug();
   burst(0, trackY - 70, ['#FFCF33', '#F0507E', '#6CBF5B', '#4CB5F5', '#fff'], 18);
   puffSteam(120, trackY - 120);
-  speakCustom(spokenRecap);
+  speakSeq(seqKeys, fallbackRecap);
 
   st.trains = (st.trains | 0) + 1;
   roundIndex++;
@@ -767,7 +775,10 @@ function mount(ctx){
   if(sum === round.target){
    const addedTotal = sum - round.start;
    showStatusPill(`Choo choo! ${round.start} + ${addedTotal} = ${round.target}!`, '#DFF2E3', '#3FA34D', '#2B7A38');
-   celebrateAndLaunch(`Choo choo! ${round.start} plus ${addedTotal} makes ${round.target}!`);
+   celebrateAndLaunch(
+    ['number-train:go', numKey(round.start), 'op:plus', numKey(addedTotal), 'op:makes', numKey(round.target)],
+    `Choo choo! ${round.start} plus ${addedTotal} makes ${round.target}!`
+   );
   }else if(sum > round.target){
    const diff = sum - round.target;
    showStatusPill(`${sum} is ${diff} too big! Tap a car to remove it`, '#FFE6E3', '#E5432D', '#A62A1B');
@@ -775,7 +786,8 @@ function mount(ctx){
   }else{
    const left = round.target - sum;
    showStatusPill(`Now ${sum}! Need ${left} more`, '#FFF4CC', '#D99B16', '#7A4C00');
-   speakCustom(`Now ${sum}!`);
+   const nk = numKey(sum);
+   speakSeq(nk ? ['op:now', nk] : [], `Now ${sum}!`);
   }
   idle();
  }
@@ -787,7 +799,10 @@ function mount(ctx){
    round.answered = true;
    renderSignboard();
    showStatusPill(`Yes! ${round.a} + ${round.b} = ${round.target}!`, '#DFF2E3', '#3FA34D', '#2B7A38');
-   celebrateAndLaunch(`Choo choo! ${round.a} plus ${round.b} equals ${round.target}!`);
+   celebrateAndLaunch(
+    ['number-train:go', numKey(round.a), 'op:plus', numKey(round.b), 'op:equals', numKey(round.target)],
+    `Choo choo! ${round.a} plus ${round.b} equals ${round.target}!`
+   );
   }else{
    Playroom.audio.snd.plop();
    showStatusPill(`Count the dots! ${round.a} and ${round.b}...`, '#FFF4CC', '#D99B16', '#7A4C00');
@@ -843,9 +858,10 @@ function mount(ctx){
   if(announce){
    say(playMode);
   }else if(round.mode === 'addup'){
-   speakCustom(`What is ${round.a} plus ${round.b}?`);
+   const ka = numKey(round.a), kb = numKey(round.b);
+   speakSeq(ka && kb ? [ka, 'op:plus', kb] : ['number-train:addup'], `${round.a} plus ${round.b}`);
   }else{
-   speakCustom(`We have ${round.start}. Add cars to make ${round.target}!`);
+   say(playMode);
   }
   idle();
  }

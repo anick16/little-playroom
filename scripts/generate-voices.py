@@ -70,6 +70,46 @@ def key_to_slug(full_key: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_-]", "_", full_key.replace(":", "__"))
 
 
+EXTRA_CLIPS = {
+    "num:0": "zero",
+    "num:1": "one",
+    "num:2": "two",
+    "num:3": "three",
+    "num:4": "four",
+    "num:5": "five",
+    "num:6": "six",
+    "num:7": "seven",
+    "num:8": "eight",
+    "num:9": "nine",
+    "num:10": "ten",
+    "num:11": "eleven",
+    "num:12": "twelve",
+    "num:13": "thirteen",
+    "num:14": "fourteen",
+    "num:15": "fifteen",
+    "num:16": "sixteen",
+    "num:17": "seventeen",
+    "num:18": "eighteen",
+    "num:19": "nineteen",
+    "num:20": "twenty",
+    "num:25": "twenty five",
+    "num:30": "thirty",
+    "num:40": "forty",
+    "num:50": "fifty",
+    "num:60": "sixty",
+    "op:plus": "plus",
+    "op:minus": "minus",
+    "op:equals": "equals",
+    "op:makes": "makes",
+    "op:now": "Now",
+    "op:smaller_hop": "Try a smaller hop to stay on the lily pads!",
+    "op:skip_2": "Skip count by twos!",
+    "op:skip_3": "Skip count by threes!",
+    "op:skip_5": "Skip count by fives!",
+    "op:skip_10": "Skip count by tens!",
+}
+
+
 def extract_lines() -> dict[str, str]:
     res = subprocess.run(
         ["node", "-e", EXTRACT_JS],
@@ -78,7 +118,9 @@ def extract_lines() -> dict[str, str]:
         capture_output=True,
         text=True,
     )
-    return json.loads(res.stdout)
+    lines = json.loads(res.stdout)
+    lines.update(EXTRA_CLIPS)
+    return lines
 
 
 async def synth_one(sem: asyncio.Semaphore, full_key: str, text: str, force: bool, prev_pack: dict[str, str]):
