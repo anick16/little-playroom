@@ -389,10 +389,18 @@ function renderToastSvg(opts){
    `<text x="${textX}" y="-10" text-anchor="middle" font-size="16.5" font-weight="800" fill="${fg}" style="font-family:inherit">${qSvg}</text>` +
    `<text x="${textX}" y="${qLines.length > 1 ? 30 : 22}" text-anchor="middle" font-size="19" font-weight="900" fill="${opts.revealed ? punchFg : '#8C7BA8'}" style="font-family:inherit">${escapeXml(aText)}</text>`;
  }else{
-  const lines = wrapLines(opts.text || '', maxC, 3);
-  const startY = -((lines.length - 1) * 10) + 8;
-  const tSvg = lines.map((ln, i) => `<tspan x="${textX}" dy="${i === 0 ? 0 : 21}">${escapeXml(ln)}</tspan>`).join('');
-  bodyHtml = `<text x="${textX}" y="${startY}" text-anchor="middle" font-size="16.5" font-weight="800" fill="${fg}" style="font-family:inherit">${tSvg}</text>`;
+  let fs = 16.5;
+  let dy = 21;
+  let lines = wrapLines(opts.text || '', maxC, 3);
+  if(Math.max(...lines.map(ln => ln.length)) > maxC + 4){
+   const compactC = Math.max(28, Math.floor((w - 110) / 9.2));
+   fs = 14.2;
+   dy = 17.5;
+   lines = wrapLines(opts.text || '', compactC, 4);
+  }
+  const startY = (-((lines.length - 1) * dy) / 2 + 8).toFixed(1);
+  const tSvg = lines.map((ln, i) => `<tspan x="${textX}" dy="${i === 0 ? 0 : dy}">${escapeXml(ln)}</tspan>`).join('');
+  bodyHtml = `<text x="${textX}" y="${startY}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${fg}" style="font-family:inherit">${tSvg}</text>`;
  }
 
  const ch = Playroom.characters && Playroom.characters[opts.char || 'bear'];
