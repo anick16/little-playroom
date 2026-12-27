@@ -50,6 +50,7 @@ Hold the small **gear** button in the top-left corner of the Playroom home scree
 - **Daily Surprise & Hat Controls:** Check or shuffle today's surprise visitor across Space & Ocean, and toggle **Wear Dress-Up hat in Rocket & Sub**.
 - **Bunny Hop Jump & Speed Tuning:** Adjust run speed and jump height presets (`Slow`–`Fast`, `Short`–`Super`) to fit your child's touch timing.
 - **Number & Clock Level:** Choose `Starter (1–10)`, `Explorer (1–20)`, or `Challenge (20 & ?)` for **Number Train**, **Lily-Pad Hop**, and **Playroom Clock** (`O'Clock & :30`, `Quarters`, or `5-Minute` steps).
+- **Celebration Jokes & Cheers:** Choose `Jokes & Cheers` (default), `Cheers only`, or `Jokes only` for themed giggle jokes (with setup → *ba-dum-tss* → punchline reveal) and growth-mindset effort cheers when earning stars, winning Space stickers, or tapping unlocked treasures in the Treasure Box.
 - **Game Shelf Rotation:** Show or hide individual games to keep the active shelf uncluttered and enlarge cards on smaller screens. Rotating a hidden game back onto the shelf automatically gives it a **`NEW!`** ribbon.
 - **Per-Game Reset:** Reset stickers/progress for any single game (2-tap inline confirmation) without affecting other games or voice recordings.
 - **Voice Recordings & Backup/Restore:** Every game's spoken prompts appear in their own grouped section with a recorded count badge. Use **Backup recordings** / **Restore recordings** to export or import a `.json` voice pack between phone and iPad.
@@ -57,7 +58,7 @@ Hold the small **gear** button in the top-left corner of the Playroom home scree
 > Existing Little Kitchen recordings remain intact because `little-kitchen` uses `voicePrefix: ''` and keeps the same IndexedDB database (`little-kitchen`).
 
 ### Home Treasure Box
-Tap the shiny **Treasure Chest** on the teal shelf next to Bear, Bunny, and Frog to open the full-screen **Sticker & Keepsake Album** collecting rewards from all 10 games:
+Tap the shiny **Treasure Chest** on the teal shelf next to Bear, Bunny, and Frog to open the full-screen **Sticker & Keepsake Album** collecting rewards from all 10 games (tap unlocked keepsakes to hear themed jokes, growth-mindset cheers, and funny Space Explorer facts):
 - **Space:** Planet stickers + your custom silly planet
 - **Ocean:** Discovered sea creatures, underwater photos & rare surprises
 - **Stars:** Kitchen Chef Stars, Dress-Up Stars, Pet Care Hearts, Little House Wish Stars, Bunny Hop world keepsakes, Number Train Golden Tickets, Lily-Pad Hop Pond Stars & Playroom Clock Stars
@@ -82,6 +83,7 @@ Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`, `bh-state-v1`, `nt-sta
 │   ├── characters.js             # Shared animal friends (Bear, Bunny, Frog)
 │   ├── progress.js               # Name, word labels, shelf rotation & Treasure Box store
 │   ├── audio.js                  # Web Audio synth, TTS warm-up, IndexedDB voices & backup
+│   ├── rewards.js                # Themed giggle jokes, growth-mindset cheers & star cards
 │   └── core.js                   # Playroom engine, registry, layout, drag/tap & hint hand
 └── games/
     ├── little-kitchen/game.js    # Little Kitchen (pizza, pancakes, cupcake)

@@ -762,6 +762,20 @@ function mount(ctx){
  function showTicketCelebration(){
   screenMode = 'ticket';
   busy = false;
+  if(Playroom.rewards && Playroom.rewards.renderStarCard){
+   Playroom.rewards.renderStarCard(ctx, {
+    theme: 'train',
+    title: 'GOLDEN TICKET!',
+    countText: `Total Tickets: ${st.tickets}`,
+    primaryLabel: 'NEXT RIDE!',
+    accent: '#E5432D',
+    onPrimary: () => {
+     roundIndex = 0;
+     startRound(true);
+    }
+   });
+   return;
+  }
   layers.stage.innerHTML = '';
   layers.tray.innerHTML = '';
   layers.fx.innerHTML = '';

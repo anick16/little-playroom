@@ -851,6 +851,20 @@ function mount(ctx){
  function showStarCelebration(){
   screenMode = 'star';
   busy = false;
+  if(Playroom.rewards && Playroom.rewards.renderStarCard){
+   Playroom.rewards.renderStarCard(ctx, {
+    theme: 'pond',
+    title: 'POND STAR!',
+    countText: `Total Stars: ${st.stars}`,
+    primaryLabel: 'HOP AGAIN!',
+    accent: '#3FA34D',
+    onPrimary: () => {
+     roundIndex = 0;
+     startRound(true);
+    }
+   });
+   return;
+  }
   layers.stage.innerHTML = '';
   layers.tray.innerHTML = '';
   layers.fx.innerHTML = '';

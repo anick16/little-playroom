@@ -105,6 +105,109 @@ function speakLine(text){
  }
 }
 
+function speakSpaceFact(worldId, idx){
+ const w = WORLDS[worldId];
+ if(!w || !w.facts || !w.facts.length) return;
+ const i = ((idx | 0) % w.facts.length + w.facts.length) % w.facts.length;
+ const text = w.facts[i];
+ const key = 'sf:' + worldId + '_' + i;
+ if(Playroom.audio && Playroom.audio.saySequence){
+  Playroom.audio.saySequence([key], text, true);
+ }else{
+  speakLine(text);
+ }
+}
+
+let spaceToastNode = null;
+let spaceToastTimer = null;
+
+function clearSpaceToast(){
+ if(spaceToastTimer){ clearTimeout(spaceToastTimer); spaceToastTimer = null; }
+ if(spaceToastNode && spaceToastNode.remove) spaceToastNode.remove();
+ spaceToastNode = null;
+}
+
+function showPlanetFactBanner(planetId){
+ if(!ctx || !state) return;
+ const w = WORLDS[planetId];
+ if(!w || !w.facts || !w.facts.length){
+  ctx.say(planetId);
+  return;
+ }
+ state.factIdx = state.factIdx || {};
+ const cur = (state.factIdx[planetId] | 0);
+ const idx = cur % w.facts.length;
+ state.factIdx[planetId] = (idx + 1) % w.facts.length;
+ saveState(state);
+
+ clearSpaceToast();
+ if(Playroom.rewards && Playroom.rewards.cancel) Playroom.rewards.cancel();
+ sound.pop();
+
+ const v = ctx.view;
+ const tw = Math.min(v.W - 44, 620);
+ const ty = v.H - v.cy - 86;
+ if(Playroom.rewards && Playroom.rewards.renderToastSvg){
+  spaceToastNode = ctx.G(
+   ctx.layers.fx,
+   Playroom.rewards.renderToastSvg({
+    width: tw,
+    height: 112,
+    kind: 'fact',
+    badge: w.name + ' FACT!',
+    char: state.pilot || 'bunny',
+    text: w.facts[idx]
+   }),
+   0,
+   ty
+  );
+  spaceToastNode.style.cursor = 'pointer';
+  spaceToastNode.btn = clearSpaceToast;
+  spaceToastTimer = setTimeout(clearSpaceToast, 7500);
+ }
+ speakSpaceFact(planetId, idx);
+}
+
+function showSpaceRewardToast(){
+ if(!ctx || !Playroom.rewards) return;
+ clearSpaceToast();
+ const rw = Playroom.rewards.pick('space');
+ if(!rw) return;
+ const v = ctx.view;
+ const tw = Math.min(v.W - 44, 620);
+ const ty = v.H - v.cy - 86;
+ spaceToastNode = ctx.G(ctx.layers.fx, '', 0, ty);
+ spaceToastNode.style.cursor = 'pointer';
+ spaceToastNode.btn = () => {
+  if(Playroom.rewards && Playroom.rewards.cancel) Playroom.rewards.cancel();
+  clearSpaceToast();
+ };
+ const draw = revealed => {
+  if(!spaceToastNode || !spaceToastNode.isConnected) return;
+  spaceToastNode.innerHTML = Playroom.rewards.renderToastSvg({
+   width: tw,
+   height: 112,
+   kind: rw.kind,
+   char: rw.char,
+   setup: rw.setup,
+   punchline: rw.punchline,
+   text: rw.text,
+   revealed
+  });
+ };
+ draw(rw.kind !== 'joke');
+ Playroom.rewards.play(rw, {
+  force: false,
+  onPunchline: () => {
+   draw(true);
+   if(ctx) ctx.burst(0, ty - 14, ['#FFCF33', '#FF79B0', '#7A4BD6', '#6BE675', '#fff'], 14);
+  }
+ }).then(() => {
+  if(spaceToastTimer) clearTimeout(spaceToastTimer);
+  spaceToastTimer = setTimeout(clearSpaceToast, 3400);
+ });
+}
+
 function showWordLabels(){
  return Playroom.progress ? Playroom.progress.getWordLabels() : true;
 }
@@ -118,6 +221,7 @@ function sfx(){
  return {
   pop: () => snd.pop && snd.pop(),
   plop: () => snd.plop && snd.plop(),
+  ding: () => snd.ding && snd.ding(),
   yay: () => snd.yay && snd.yay(),
   whoosh: () => {
    noise(.42, 650, .14);
@@ -426,6 +530,7 @@ function awardSticker(planetId, onAfter){
      sceneBadge.node.innerHTML = `<g class="pop">${stickerBadgeInnerHtml(planetId)}</g>`;
      ctx.burst(v.W / 2 - 72, v.H - v.cy - 72, ['#FFCF33', '#fff'], 6);
     }
+    showSpaceRewardToast();
     if(onAfter) onAfter();
    });
   }, 1100);
@@ -596,17 +701,17 @@ function goMap(){
 
   // Space Passport button on bottom-right
   const foundN = foundStickerCount();
-  const px = v.W / 2 - (wide ? 128 : 112);
+  const px = v.W / 2 - (wide ? 138 : 118);
   const labelHtml = showWordLabels()
-   ? `<text x="20" y="7" text-anchor="middle" font-size="${wide ? 21 : 19}" font-weight="900" fill="#FFF8DC" style="font-family:inherit">PASSPORT</text>`
+   ? `<text x="30" y="7" text-anchor="middle" font-size="${wide ? 20 : 18}" font-weight="900" fill="#FFF8DC" style="font-family:inherit">PASSPORT</text>`
    : '';
-  const bw = showWordLabels() ? (wide ? 202 : 178) : 96;
+  const bw = showWordLabels() ? (wide ? 226 : 202) : 96;
   ctx.G(
    hudLayer,
    `<g data-act="passport" style="cursor:pointer">
     <rect x="${(-bw / 2).toFixed(1)}" y="-34" width="${bw}" height="68" rx="34" fill="#0B1233" opacity=".45" transform="translate(0 4)"/>
     <rect x="${(-bw / 2).toFixed(1)}" y="-34" width="${bw}" height="68" rx="34" fill="#2A3C82" stroke="#FFCF33" stroke-width="4.5"/>
-    <g transform="translate(${showWordLabels() ? (-bw / 2 + 38) : 0} 2) scale(.86)">${passportIconSvg(foundN, PLANET_IDS.length)}</g>
+    <g transform="translate(${showWordLabels() ? (-bw / 2 + 36) : 0} 2) scale(.84)">${passportIconSvg(foundN, PLANET_IDS.length)}</g>
     ${labelHtml}
    </g>`,
    showWordLabels() ? px : (v.W / 2 - 74),
@@ -1064,7 +1169,7 @@ function enterMercury(){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
-   if(act === 'stickerInfo'){ sound.pop(); ctx.say('mercury'); return; }
+   if(act === 'stickerInfo'){ showPlanetFactBanner('mercury'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('mercury', true); return; }
    if(act === 'missionPill'){ speakLine(getCurrentMission().prompt); return; }
    if(act === 'bigSun'){
@@ -1267,7 +1372,7 @@ function enterVenus(){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
-   if(act === 'stickerInfo'){ sound.pop(); ctx.say('venus'); return; }
+   if(act === 'stickerInfo'){ showPlanetFactBanner('venus'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('venus', true); return; }
    if(act === 'missionPill'){ speakLine(getCurrentMission().prompt); return; }
    if(act === 'cloud'){
@@ -1452,7 +1557,7 @@ function enterEarth(){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
-   if(act === 'stickerInfo'){ sound.pop(); ctx.say('earth'); return; }
+   if(act === 'stickerInfo'){ showPlanetFactBanner('earth'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('earth', true); return; }
    if(act === 'missionPill'){ speakLine(getCurrentMission().prompt); return; }
    if(act === 'sun'){ vel = 3.2; sound.chimeDay(); return; }
@@ -1627,7 +1732,7 @@ function enterMoon(){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
-   if(act === 'stickerInfo'){ sound.pop(); ctx.say('moon'); return; }
+   if(act === 'stickerInfo'){ showPlanetFactBanner('moon'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('moon', true); return; }
    if(act === 'missionPill'){ speakLine(getCurrentMission().prompt); return; }
    if(act === 'dailySurprise'){
@@ -1837,7 +1942,7 @@ function enterMars(){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
-   if(act === 'stickerInfo'){ sound.pop(); ctx.say('mars'); return; }
+   if(act === 'stickerInfo'){ showPlanetFactBanner('mars'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('mars', true); return; }
    if(act === 'dailySurprise'){
     const md = activeDailyFor('mars');
@@ -1997,7 +2102,7 @@ function enterJupiter(){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
-   if(act === 'stickerInfo'){ sound.pop(); ctx.say('jupiter'); return; }
+   if(act === 'stickerInfo'){ showPlanetFactBanner('jupiter'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('jupiter', true); return; }
    if(act === 'scaleCompare'){
     sound.chimeDay();
@@ -2209,7 +2314,7 @@ function enterSaturn(){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
-   if(act === 'stickerInfo'){ sound.pop(); ctx.say('saturn'); return; }
+   if(act === 'stickerInfo'){ showPlanetFactBanner('saturn'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('saturn', true); return; }
    if(act === 'dailySurprise'){
     const sd = activeDailyFor('saturn');
@@ -2343,7 +2448,7 @@ function enterUranus(){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
-   if(act === 'stickerInfo'){ sound.pop(); ctx.say('uranus'); return; }
+   if(act === 'stickerInfo'){ showPlanetFactBanner('uranus'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('uranus', true); return; }
    dragging = true;
    lastY = p.y;
@@ -2545,7 +2650,7 @@ function enterNeptune(){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
-   if(act === 'stickerInfo'){ sound.pop(); ctx.say('neptune'); return; }
+   if(act === 'stickerInfo'){ showPlanetFactBanner('neptune'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('neptune', true); return; }
    if(act === 'missionPill'){ speakLine(getCurrentMission().prompt); return; }
    if(act === 'kite'){
@@ -3034,12 +3139,15 @@ function enterPassport(returnTo = 'map'){
  setSpaceBackdrop();
 
  let detailWorldId = null;
+ let passportReward = null; // { rw, revealed } when showing a Space Joke/Cheer in modal
  let micMessage = '';
  let modalLayer = null;
 
  function closeDetail(){
+  if(Playroom.rewards && Playroom.rewards.cancel) Playroom.rewards.cancel();
   if(Playroom.audio && Playroom.audio.stopKidRecord) Playroom.audio.stopKidRecord(true);
   detailWorldId = null;
+  passportReward = null;
   micMessage = '';
   if(modalLayer) modalLayer.innerHTML = '';
   drawGrid();
@@ -3060,24 +3168,48 @@ function enterPassport(returnTo = 'map'){
   const isRec = recState.active && recState.key === kidKey;
 
   const mW = Math.min(v.W - 56, 560);
-  const mH = Math.min(v.H - 120, 620);
+  const mH = Math.min(v.H - 120, 640);
   const mY = (-v.cy + (v.H - v.cy)) / 2;
 
   const artHtml = detailWorldId === 'custom'
-   ? renderCustomPlanet(state.custom, 62, 'seIconBuildClip', true, .72)
-   : planetMiniSvg(detailWorldId, 66);
+   ? renderCustomPlanet(state.custom, 60, 'seIconBuildClip', true, .72)
+   : planetMiniSvg(detailWorldId, 64);
 
-  const factLines = wrapTextLines(fact, v.W >= 620 ? 34 : 28, 3);
-  const factTextSvg = factLines.map((ln, i) =>
-   `<tspan x="0" dy="${i === 0 ? 0 : 28}">${escapeXml(ln)}</tspan>`
-  ).join('');
+  const maxChars = v.W >= 620 ? 38 : 30;
+  let cardBg = '#223273';
+  let cardStroke = '#6E89CC';
+  let cardInnerHtml = '';
+  if(passportReward && passportReward.rw){
+   const rw = passportReward.rw;
+   const isJoke = rw.kind === 'joke';
+   cardBg = isJoke ? '#39266E' : '#1E4D3B';
+   cardStroke = isJoke ? '#D4A6FF' : '#74E090';
+   if(isJoke){
+    const qLines = wrapTextLines(rw.setup, maxChars, 2);
+    const qSvg = qLines.map((ln, i) => `<tspan x="0" dy="${i === 0 ? 0 : 23}">${escapeXml(ln)}</tspan>`).join('');
+    const aText = passportReward.revealed ? rw.punchline : '...';
+    cardInnerHtml =
+     `<text y="-32" text-anchor="middle" font-size="18.5" font-weight="800" fill="#FFFFFF" style="font-family:inherit">${qSvg}</text>` +
+     `<text y="${qLines.length > 1 ? 18 : 8}" text-anchor="middle" font-size="21" font-weight="900" fill="${passportReward.revealed ? '#FFE066' : '#B5A6D9'}" style="font-family:inherit">${escapeXml(aText)}</text>`;
+   }else{
+    const cLines = wrapTextLines(rw.text, maxChars, 4);
+    const cSvg = cLines.map((ln, i) => `<tspan x="0" dy="${i === 0 ? 0 : 23}">${escapeXml(ln)}</tspan>`).join('');
+    cardInnerHtml = `<text y="${cLines.length >= 4 ? -36 : -26}" text-anchor="middle" font-size="18.5" font-weight="800" fill="#E8FFF0" style="font-family:inherit">${cSvg}</text>`;
+   }
+  }else{
+   const factLines = wrapTextLines(fact, maxChars, 4);
+   const factTextSvg = factLines.map((ln, i) =>
+    `<tspan x="0" dy="${i === 0 ? 0 : 23}">${escapeXml(ln)}</tspan>`
+   ).join('');
+   cardInnerHtml = `<text y="${factLines.length >= 4 ? -36 : -26}" text-anchor="middle" font-size="18.5" font-weight="700" fill="#FFFFFF" style="font-family:inherit">${factTextSvg}</text>`;
+  }
 
   const dotsHtml = [0, 1, 2].map(i =>
-   `<circle cx="${(i - 1) * 24}" cy="0" r="${i === fIdx ? 7.5 : 5.5}" fill="${i === fIdx ? '#FFCF33' : '#5970B8'}"/>`
+   `<circle cx="${(i - 1) * 20}" cy="0" r="${(!passportReward && i === fIdx) ? 6.5 : 4.8}" fill="${(!passportReward && i === fIdx) ? '#FFCF33' : '#5970B8'}"/>`
   ).join('');
 
   const noticeHtml = micMessage
-   ? `<text y="${(mH / 2 - 22).toFixed(1)}" text-anchor="middle" font-size="14.5" font-weight="700" fill="#FFB3A7" style="font-family:inherit">${escapeXml(micMessage)}</text>`
+   ? `<text y="${(mH / 2 - 20).toFixed(1)}" text-anchor="middle" font-size="14.5" font-weight="700" fill="#FFB3A7" style="font-family:inherit">${escapeXml(micMessage)}</text>`
    : '';
 
   const playBtnX = hasKid ? 84 : 0;
@@ -3094,25 +3226,31 @@ function enterPassport(returnTo = 'map'){
       <path d="M-8 -8L8 8M8 -8L-8 8" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/>
      </g>
      <!-- Order Subtitle & World Name -->
-     <text y="${(-mH / 2 + 44).toFixed(1)}" text-anchor="middle" font-size="15" font-weight="800" fill="#FFCF33" style="font-family:inherit;letter-spacing:1px">${escapeXml(w.subtitle)}</text>
-     <text y="${(-mH / 2 + 86).toFixed(1)}" text-anchor="middle" font-size="38" font-weight="900" fill="#FFF8DC" style="font-family:inherit;letter-spacing:1.2px">${escapeXml(w.name)}</text>
-     <!-- Planet art (tap for next fact) -->
-     <g data-act="nextFact" transform="translate(0 ${(-mH / 2 + 186).toFixed(1)})" style="cursor:pointer">
-      <circle r="86" fill="url(#seGlowWhite)" opacity=".2"/>
+     <text y="${(-mH / 2 + 42).toFixed(1)}" text-anchor="middle" font-size="15" font-weight="800" fill="#FFCF33" style="font-family:inherit;letter-spacing:1px">${escapeXml(w.subtitle)}</text>
+     <text y="${(-mH / 2 + 82).toFixed(1)}" text-anchor="middle" font-size="36" font-weight="900" fill="#FFF8DC" style="font-family:inherit;letter-spacing:1.2px">${escapeXml(w.name)}</text>
+     <!-- Planet art (tap for next funny fact) -->
+     <g data-act="nextFact" transform="translate(0 ${(-mH / 2 + 178).toFixed(1)})" style="cursor:pointer">
+      <circle r="82" fill="url(#seGlowWhite)" opacity=".2"/>
       ${artHtml}
      </g>
-     <!-- Fun Fact Card -->
-     <g data-act="nextFact" transform="translate(0 ${(mH / 2 - 228).toFixed(1)})" style="cursor:pointer">
-      <rect x="${(-mW / 2 + 28).toFixed(1)}" y="-62" width="${mW - 56}" height="128" rx="22" fill="#223273" stroke="#6E89CC" stroke-width="3"/>
-      <text y="-20" text-anchor="middle" font-size="20" font-weight="700" fill="#FFFFFF" style="font-family:inherit">${factTextSvg}</text>
-      <g transform="translate(${(mW / 2 - 64).toFixed(1)} 38)">
-       <circle r="20" fill="#4B6BD6" stroke="#fff" stroke-width="2.5"/>
-       <g transform="scale(.78)">${speakerIconSvg('#FFFFFF')}</g>
+     <!-- Funny Fact / Space Joke Card -->
+     <g transform="translate(0 ${(mH / 2 - 224).toFixed(1)})">
+      <g data-act="nextFact" style="cursor:pointer">
+       <rect x="${(-mW / 2 + 26).toFixed(1)}" y="-68" width="${mW - 52}" height="150" rx="22" fill="${cardBg}" stroke="${cardStroke}" stroke-width="3"/>
+       ${cardInnerHtml}
+       <g transform="translate(${(-mW / 2 + 78).toFixed(1)} 56)">${dotsHtml}</g>
+       <g transform="translate(${(mW / 2 - 62).toFixed(1)} 54)">
+        <circle r="19" fill="#4B6BD6" stroke="#fff" stroke-width="2.5"/>
+        <g transform="scale(.74)">${speakerIconSvg('#FFFFFF')}</g>
+       </g>
       </g>
-      <g transform="translate(0 44)">${dotsHtml}</g>
+      <g data-act="spaceJoke" transform="translate(0 54)" style="cursor:pointer">
+       <rect x="-76" y="-18" width="152" height="36" rx="18" fill="#7A4BD6" stroke="#FFE066" stroke-width="2.5"/>
+       <text y="6" text-anchor="middle" font-size="14.5" font-weight="900" fill="#FFF8DC" style="font-family:inherit;letter-spacing:.5px">SPACE JOKE!</text>
+      </g>
      </g>
      <!-- Kid Mic Section -->
-     <g transform="translate(0 ${(mH / 2 - 96).toFixed(1)})">
+     <g transform="translate(0 ${(mH / 2 - 86).toFixed(1)})">
       <g data-act="kidMic" transform="translate(${recBtnX} 0)" style="cursor:pointer">
        <rect x="-74" y="-32" width="148" height="64" rx="32" fill="${isRec ? '#E03B3B' : '#E0537A'}" stroke="#FFFFFF" stroke-width="3.5" class="${isRec ? 'rec-pulse' : ''}"/>
        <g transform="translate(-44 0) scale(.9)">${micIconSvg(isRec)}</g>
@@ -3144,9 +3282,10 @@ function enterPassport(returnTo = 'map'){
   const bot = v.H - v.cy;
   const wide = v.W >= 820;
   const showWords = showWordLabels();
+  const topPad = wide ? 104 : (v.k < 0.7 ? 244 : 114);
   const bookW = Math.min(v.W - 44, 920);
-  const bookH = Math.min(bot - top - 165, 690);
-  const bookY = top + 104 + bookH / 2;
+  const bookH = Math.min(bot - (top + topPad) - 104, wide ? 690 : 860);
+  const bookY = top + topPad + bookH / 2;
 
   ctx.G(stage, starsMarkup(makeStars(909, 28, -700, 700, -520, 520), 0));
 
@@ -3170,7 +3309,7 @@ function enterPassport(returnTo = 'map'){
     <line x1="38" y1="-15" x2="38" y2="15" stroke="#5D74BF" stroke-width="2.5"/>
     <text x="86" y="8" text-anchor="middle" font-size="18" font-weight="800" fill="#6BE675" style="font-family:inherit">★ ${state.missionsDone || 0}</text>`,
    0,
-   top + 48
+   wide ? top + 48 : (v.k < 0.7 ? top + 196 : top + 52)
   );
 
   /* Grid of all 9 Solar System worlds + My Planet card (10 total) */
@@ -3180,10 +3319,10 @@ function enterPassport(returnTo = 'map'){
   const padX = 26;
   const padY = 24;
   const gapX = wide ? 16 : 14;
-  const gapY = wide ? 18 : 12;
+  const gapY = wide ? 18 : 14;
   const cellW = (bookW - padX * 2 - gapX * (cols - 1)) / cols;
   const cellH = (bookH - padY * 2 - gapY * (rows - 1)) / rows;
-  const slotH = Math.min(wide ? 198 : 112, cellH);
+  const slotH = Math.min(wide ? 198 : 152, cellH);
   const totalGridH = rows * slotH + (rows - 1) * gapY;
 
   cards.forEach((cid, i) => {
@@ -3265,6 +3404,8 @@ function enterPassport(returnTo = 'map'){
    if(act === 'nextFact' && detailWorldId){
     const w = WORLDS[detailWorldId];
     if(!w) return;
+    if(Playroom.rewards && Playroom.rewards.cancel) Playroom.rewards.cancel();
+    passportReward = null;
     const cur = (state.factIdx && state.factIdx[detailWorldId]) || 0;
     const next = (cur + 1) % w.facts.length;
     state.factIdx = state.factIdx || {};
@@ -3272,7 +3413,24 @@ function enterPassport(returnTo = 'map'){
     saveState(state);
     sound.pop();
     renderDetailModal();
-    speakLine(w.facts[next]);
+    speakSpaceFact(detailWorldId, next);
+    return;
+   }
+   if(act === 'spaceJoke' && detailWorldId && Playroom.rewards){
+    sound.pop();
+    const rw = Playroom.rewards.pick('space', { forceKind: 'joke' });
+    if(!rw) return;
+    passportReward = { rw, revealed: rw.kind !== 'joke' };
+    renderDetailModal();
+    Playroom.rewards.play(rw, {
+     force: true,
+     onPunchline: () => {
+      if(!detailWorldId || !passportReward || passportReward.rw !== rw) return;
+      passportReward.revealed = true;
+      renderDetailModal();
+      ctx.burst(0, 60, ['#FFCF33', '#FF79B0', '#B57CFF', '#6BE675', '#fff'], 14);
+     }
+    });
     return;
    }
    if(act === 'kidMic' && detailWorldId){
@@ -3331,6 +3489,7 @@ function enterPassport(returnTo = 'map'){
     return;
    }
    if(act === 'back'){
+    if(Playroom.rewards && Playroom.rewards.cancel) Playroom.rewards.cancel();
     if(Playroom.audio && Playroom.audio.stopKidRecord) Playroom.audio.stopKidRecord(true);
     sound.pop();
     if(returnTo === 'map') goMap();
@@ -3353,6 +3512,7 @@ function enterPassport(returnTo = 'map'){
     }
     sound.ding();
     detailWorldId = cid;
+    passportReward = null;
     micMessage = '';
     renderDetailModal();
     const kidKey = 'kid:space:' + cid;
@@ -3360,7 +3520,7 @@ function enterPassport(returnTo = 'map'){
      Playroom.audio.playClip(kidKey, true);
     }else if(w && w.facts){
      const fi = (state.factIdx && state.factIdx[cid]) || 0;
-     speakLine(w.facts[fi % w.facts.length]);
+     speakSpaceFact(cid, fi);
     }
    }
   },
@@ -3371,6 +3531,8 @@ function enterPassport(returnTo = 'map'){
 }
 
 function enterScene(id){
+ clearSpaceToast();
+ if(Playroom.rewards && Playroom.rewards.cancel) Playroom.rewards.cancel();
  switch(id){
   case 'mercury': enterMercury(); break;
   case 'venus': enterVenus(); break;
@@ -3401,6 +3563,8 @@ function mount(c){
 
 function unmount(){
  stopLoop();
+ clearSpaceToast();
+ if(Playroom.rewards && Playroom.rewards.cancel) Playroom.rewards.cancel();
  if(Playroom.audio && Playroom.audio.stopKidRecord) Playroom.audio.stopKidRecord(true);
  if(stickerAnim && stickerAnim.remove){
   stickerAnim.remove();

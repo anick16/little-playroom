@@ -125,7 +125,17 @@ const snd = {
  ding: () => { tone(1320, .8, 'sine', .25); tone(1980, .7, 'sine', .1); },
  yay: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .3, 'triangle', .22, i * .11)),
  sizzle: () => noise(1.1, 4200, .12),
- splash: () => { noise(.22, 1800, .18); tone(380, .18, 'sine', .18, 0, 740); tone(540, .14, 'sine', .12, .06, 260); }
+ splash: () => { noise(.22, 1800, .18); tone(380, .18, 'sine', .18, 0, 740); tone(540, .14, 'sine', .12, .06, 260); },
+ baDumTss: () => {
+  tone(190, .11, 'triangle', .28, 0, 115);
+  tone(145, .13, 'triangle', .28, .13, 88);
+  setTimeout(() => noise(.26, 5400, .13), 240);
+ },
+ giggle: () => {
+  tone(580, .09, 'sine', .18, 0, 760);
+  tone(680, .09, 'sine', .18, .1, 900);
+  tone(800, .14, 'sine', .2, .2, 1120);
+ }
 };
 
 /* ===== Voice registry & IndexedDB persistence =====
@@ -1239,6 +1249,45 @@ function initPanel(){
    mRow.append(mLbl, mActs);
    mathSec.append(mRow);
    settingsBox.append(mathSec);
+  }
+
+  /* Celebration Jokes & Cheers Mode */
+  if(progress && progress.getRewardMode){
+   const rwSec = document.createElement('section');
+   rwSec.className = 'section';
+   const rwHead = document.createElement('div');
+   rwHead.className = 'section-head';
+   const rwTitle = document.createElement('h2');
+   rwTitle.textContent = 'Celebration Jokes & Cheers';
+   rwHead.append(rwTitle);
+   rwSec.append(rwHead);
+
+   const curRw = progress.getRewardMode();
+   const rRow = document.createElement('div');
+   rRow.className = 'row';
+   const rLbl = document.createElement('span');
+   rLbl.textContent = 'When earning stars & tapping treasures';
+   const rActs = document.createElement('div');
+   rActs.className = 'row-actions';
+   const modes = [
+    ['Jokes & Cheers', 'both'],
+    ['Cheers only', 'cheers'],
+    ['Jokes only', 'jokes']
+   ];
+   modes.forEach(([txt, val]) => {
+    const b = document.createElement('button');
+    b.className = 'pill-btn' + (curRw === val ? ' active' : '');
+    b.textContent = txt;
+    b.onclick = () => {
+     progress.setRewardMode(val);
+     renderSettings();
+     setMsg(`Celebration rewards set to ${txt}.`, true);
+    };
+    rActs.append(b);
+   });
+   rRow.append(rLbl, rActs);
+   rwSec.append(rRow);
+   settingsBox.append(rwSec);
   }
 
   /* 2. Game Shelf Rotation & Per-Game Reset */

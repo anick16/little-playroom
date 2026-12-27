@@ -387,6 +387,7 @@ function wordBanner(parent, text, opts = {}){
 
 function resetStage(){
  clearAll();
+ if(Playroom.rewards && Playroom.rewards.cancel) Playroom.rewards.cancel();
  if(Playroom.audio && Playroom.audio.stopKidRecord) Playroom.audio.stopKidRecord(true);
  Playroom.audio.hush();
  cur = null;
@@ -447,6 +448,7 @@ function openDashboard(){
    setTheme,
    say: (key, force) => Playroom.audio.say('hub:' + key, force),
    openGame,
+   burst,
    layout,
    idle
   });

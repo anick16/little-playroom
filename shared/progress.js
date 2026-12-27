@@ -30,6 +30,7 @@ const GAME_RESET_MAP = {
 
 const MATH_LEVELS = ['starter', 'explorer', 'challenge'];
 const AGE_FILTERS = ['all', '2-4', '4-6', '5-7'];
+const REWARD_MODES = ['both', 'cheers', 'jokes'];
 
 const DAILY_SURPRISES = [
  { id: 'space_comet', gameId: 'space-explorer', scene: 'saturn', title: 'PURPLE COMET', shortText: 'Purple Comet near Saturn!', spoken: 'Yay! You caught the Purple Comet near Saturn!', badgeKey: 'daily:space_comet', icon: 'comet', color: '#B57CFF' },
@@ -53,6 +54,7 @@ function freshState(){
   bunnyHop: { speed: 1.0, jump: 1.0 },
   mathLevel: 'explorer',
   ageFilter: 'all',
+  rewardMode: 'both',
   hiddenGames: {},
   badgeGames: {},
   treasures: {}
@@ -104,6 +106,9 @@ function loadState(){
  }
  if(AGE_FILTERS.indexOf(parsed.ageFilter) >= 0){
   base.ageFilter = parsed.ageFilter;
+ }
+ if(REWARD_MODES.indexOf(parsed.rewardMode) >= 0){
+  base.rewardMode = parsed.rewardMode;
  }
  if(parsed.pilotHats && typeof parsed.pilotHats === 'object'){
   for(const k of Object.keys(parsed.pilotHats)){
@@ -422,6 +427,15 @@ Playroom.progress = {
   saveState();
   notify();
   return state.ageFilter;
+ },
+ getRewardMode: () => REWARD_MODES.indexOf(state.rewardMode) >= 0 ? state.rewardMode : 'both',
+ setRewardMode(mode){
+  if(REWARD_MODES.indexOf(mode) < 0) return state.rewardMode;
+  if(state.rewardMode === mode) return state.rewardMode;
+  state.rewardMode = mode;
+  saveState();
+  notify();
+  return state.rewardMode;
  },
  onChange(fn){
   if(typeof fn !== 'function') return () => {};
