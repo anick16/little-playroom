@@ -20,6 +20,7 @@ const LIST = [
  { id: 'space-explorer', scripts: ['data.js', 'art.js', 'game.js'] },
  { id: 'ocean-dive', scripts: ['data.js', 'art.js', 'game.js'] },
  { id: 'bunny-hop', scripts: ['data.js', 'art.js', 'game.js'] },
+ { id: 'build-and-zoom', scripts: ['data.js', 'art.js', 'game.js'] },
  { id: 'number-train' },
  { id: 'lily-pad-hop' },
  { id: 'playroom-clock' }
