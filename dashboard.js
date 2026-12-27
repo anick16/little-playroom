@@ -19,7 +19,8 @@ function buildHubLines(){
   star_house: 'Hooray! Little House wish stars!',
   star_bunny: 'Hooray! You found Bear\u2019s party invitations!',
   star_train: 'Choo choo! You earned a golden train ticket!',
-  star_frog: 'Ribbit! You earned a golden pond star!'
+  star_frog: 'Ribbit! You earned a golden pond star!',
+  star_clock: 'Ding dong! You earned a golden clock star!'
  };
 }
 
@@ -256,7 +257,8 @@ const STAR_ITEMS = [
  { id: 'bh_beach', key: 'bunnyhop:beach', label: 'BEACH', group: 'bunnyhop', tint: '#FF9A3C', say: 'hub:star_bunny', bg: '#FFEBB8' },
  { id: 'bh_snow', key: 'bunnyhop:snow', label: 'SNOW', group: 'bunnyhop', tint: '#58B6F0', say: 'hub:star_bunny', bg: '#D6F0FF' },
  { id: 'nt_golden', key: 'numtrain:golden', label: 'TRAIN STAR', group: 'numtrain', say: 'hub:star_train', bg: '#FFE6D6' },
- { id: 'lph_dragonfly', key: 'lilyhop:dragonfly', label: 'POND STAR', group: 'lilyhop', say: 'hub:star_frog', bg: '#D8F5E0' }
+ { id: 'lph_dragonfly', key: 'lilyhop:dragonfly', label: 'POND STAR', group: 'lilyhop', say: 'hub:star_frog', bg: '#D8F5E0' },
+ { id: 'pc_star', key: 'clock:star', label: 'CLOCK STAR', group: 'clock', say: 'hub:star_clock', bg: '#FFE8C7' }
 ];
 
 function miniTrainSvg(){
@@ -274,6 +276,16 @@ function miniLilySvg(){
   `<ellipse cx="12" cy="-14" rx="14" ry="5" fill="#E6FAFF" stroke="#7ACCE6" stroke-width="1.5" transform="rotate(18 12 -14)"/>` +
   `<rect x="-3" y="-20" width="6" height="24" rx="3" fill="#FFCF33" stroke="#C98A00" stroke-width="2"/>` +
   `<circle cy="-22" r="5.5" fill="#FFCF33" stroke="#C98A00" stroke-width="2"/>`;
+}
+
+function miniClockSvg(){
+ return `<path d="M-22 -24A10 10 0 0 1 -6 -30Z" fill="#FFCF33" stroke="#C98A00" stroke-width="2" stroke-linejoin="round"/>` +
+  `<path d="M22 -24A10 10 0 0 0 6 -30Z" fill="#FFCF33" stroke="#C98A00" stroke-width="2" stroke-linejoin="round"/>` +
+  `<circle r="26" fill="#F29B2E" stroke="#B86214" stroke-width="2.5"/>` +
+  `<circle r="20" fill="#FFFDF5" stroke="#FFE3A8" stroke-width="1.5"/>` +
+  `<line x1="0" y1="2" x2="0" y2="-13" stroke="#2D7DD2" stroke-width="3.5" stroke-linecap="round"/>` +
+  `<line x1="-2" y1="0" x2="11" y2="0" stroke="#E5432D" stroke-width="4.5" stroke-linecap="round"/>` +
+  `<circle r="3.5" fill="#FFCF33" stroke="#34508F" stroke-width="1.5"/>`;
 }
 
 function miniDishSvg(id){
@@ -824,6 +836,14 @@ function mount(ctx){
       `<g transform="translate(${(artR * 0.72).toFixed(1)} ${(-artR * 0.7).toFixed(1)})">${starPath(14, '#FFCF33', '#D99B16')}</g>` +
       (unlocked && lCount > 0
        ? `<g transform="translate(${(-artR * 0.7).toFixed(1)} ${(-artR * 0.68).toFixed(1)})"><circle r="13" fill="#34508F" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="13" font-weight="800" fill="#FFCF33" style="font-family:inherit">${lCount}</text></g>`
+       : '');
+    }else if(item.group === 'clock'){
+     const meta = progress ? progress.getTreasure('clock:star') : null;
+     const cCount = meta && meta.count ? meta.count : 0;
+     raw = `<g transform="scale(${s.toFixed(2)})">${miniClockSvg()}</g>` +
+      `<g transform="translate(${(artR * 0.72).toFixed(1)} ${(-artR * 0.7).toFixed(1)})">${starPath(14, '#FFCF33', '#D99B16')}</g>` +
+      (unlocked && cCount > 0
+       ? `<g transform="translate(${(-artR * 0.7).toFixed(1)} ${(-artR * 0.68).toFixed(1)})"><circle r="13" fill="#34508F" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="13" font-weight="800" fill="#FFCF33" style="font-family:inherit">${cCount}</text></g>`
        : '');
     }else{
      const meta = progress ? progress.getTreasure('house:stars') : null;
