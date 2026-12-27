@@ -9,7 +9,9 @@ Short guidelines for AI coding tools adding or editing games in **Little Playroo
 - **No build step.** Use plain HTML, CSS, SVG, and vanilla JavaScript wrapped in IIFEs attached to `window.Playroom`. Do not add npm, bundlers, ES modules, frameworks, or external CDN links/assets.
 - **Offline-first & relative paths only** (`./...`) so the app works on root domains, subpaths, and offline PWAs.
 - **Update the service worker every time.** Whenever you add or edit cached files, bump `C` in `sw.js` (e.g. `'little-playroom-15'` → `'little-playroom-16'`).
-- **A game describes itself.** Its save key, treasures, treasure art, jokes and cheers go in its own `Playroom.register(...)`, and its files go in `games/list.js`. Do not add game names to `index.html`, `sw.js`, `dashboard.js` or `shared/`.
+- **A game describes itself.** Its save key, treasures, treasure art, jokes and cheers go in its own `Playroom.register(...)`, and its files go in `games/list.js`. Do not add game names to `play/index.html`, `sw.js`, `dashboard.js` or `shared/`.
+- **Two pages.** `index.html` is for parents and may link out. `play/index.html` is for children: no outbound links, and no link back to the parent page. Never move the games to another domain or subdomain, because saves and recordings belong to the address.
+- **Build file addresses with `Playroom.asset('games/...')`** in anything `play/index.html` runs, because that page is one folder down.
 - Keep each game isolated in `games/<id>/` (split large games into `data.js`, `art.js`, `game.js` loaded in order).
 
 ## Kid-Friendly Design Rules (Ages 2–7)
@@ -24,6 +26,6 @@ Short guidelines for AI coding tools adding or editing games in **Little Playroo
 ## Before Finishing
 
 1. Run `node --check` on every modified JS file.
-2. Confirm every file in `games/list.js`, every `<script>` path in `index.html` and every entry in `sw.js` `ASSETS` exists on disk.
+2. Confirm every file in `games/list.js`, every `<script>` path in `play/index.html` and every entry in `sw.js` `ASSETS` exists on disk.
 3. Verify the cache version `C` in `sw.js` was bumped if any cached file changed.
 4. Double-check layout math on both landscape iPad (`1024×768`) and portrait phone (`390×844`) viewports so text and controls stay inside bounds.

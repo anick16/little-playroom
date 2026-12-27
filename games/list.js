@@ -1,6 +1,6 @@
 /* ===== The game shelf =====
    This is the ONLY shared file you edit to add or remove a game.
-   index.html loads the scripts from here and sw.js saves the same files for offline play.
+   play/index.html loads the scripts from here and sw.js saves the same files for offline play.
 
    id       folder name inside games/, and the id used in Playroom.register()
    scripts  files to load, in order (default: ['game.js'])

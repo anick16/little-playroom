@@ -8,7 +8,7 @@ Usage:
 Dependencies (build-time only; deployed app is 100% static HTML/JS/MP3):
   pip install kokoro-onnx numpy
   sudo apt-get install ffmpeg
-  node (to extract registered Playroom voice lines from index.html)
+  node (to extract registered Playroom voice lines from play/index.html)
 
 Model weights & voice vectors (cached outside the repo in ~/.cache/kokoro-onnx):
   hexgrad/Kokoro-82M (Apache-2.0) via thewh1teagle/kokoro-onnx releases.
@@ -57,8 +57,8 @@ const ctx = {
 };
 ctx.window = ctx;
 vm.createContext(ctx);
-const html = fs.readFileSync('index.html', 'utf8');
-const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
+const html = fs.readFileSync('play/index.html', 'utf8');
+const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1].replace(/^\.\.\//, ''));
 function run(s) {
   if (s.startsWith('audio/')) return;
   vm.runInContext(fs.readFileSync(s, 'utf8'), ctx, { filename: s });

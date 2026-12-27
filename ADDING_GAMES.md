@@ -113,9 +113,13 @@ Playroom.register({
 { id: 'my-game' }
 ```
 
-`index.html` loads the game from this list and `sw.js` saves the same files for offline play. The order here sets the order within the same `ageMin` group (the shelf sorts by `ageMin` first) and the Stars tab order. Then bump `C` in `sw.js` so iPads fetch the new version.
+`play/index.html` loads the game from this list and `sw.js` saves the same files for offline play. The order here sets the order within the same `ageMin` group (the shelf sorts by `ageMin` first) and the Stars tab order. Then bump `C` in `sw.js` so iPads fetch the new version.
 
 To remove a game, delete its line. Its saved progress stays on the device.
+
+### Optional: show it on the parent page
+
+The main page (`index.html`) is plain HTML so search engines and AI assistants can read it. Copy one `<li>` in the right age group, write what the child does and practises, and add a 560×420 picture as `site/my-game.webp`.
 
 ### What each `treasures` entry can have
 

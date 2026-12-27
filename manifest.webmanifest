@@ -1,1 +1,1 @@
-{"name":"Little Playroom","short_name":"Playroom","start_url":"./","scope":"./","display":"standalone","background_color":"#FFF4D6","theme_color":"#FFF4D6","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
+{"name":"Little Playroom","short_name":"Playroom","id":"./","start_url":"./play/","scope":"./","display":"standalone","background_color":"#FFF4D6","theme_color":"#FFF4D6","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}

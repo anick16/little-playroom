@@ -512,7 +512,7 @@ function openGame(id){
 function loadScript(src){
  return new Promise(resolve => {
   const s = document.createElement('script');
-  s.src = src;
+  s.src = Playroom.asset(src);
   s.async = false; // keep list order
   s.onload = resolve;
   s.onerror = () => { console.warn('Could not load ' + src); resolve(); }; // a missing game must not stop the shelf
