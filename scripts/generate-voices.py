@@ -59,8 +59,8 @@ ctx.window = ctx;
 vm.createContext(ctx);
 const html = fs.readFileSync('index.html', 'utf8');
 const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
-for (const s of scripts) {
-  if (s.startsWith('audio/')) continue;
+function run(s) {
+  if (s.startsWith('audio/')) return;
   vm.runInContext(fs.readFileSync(s, 'utf8'), ctx, { filename: s });
   if (s === 'shared/audio.js') {
     const orig = ctx.Playroom.audio.registerGroup;
@@ -70,17 +70,14 @@ for (const s of scripts) {
     };
   }
 }
+scripts.forEach(run);
+ctx.Playroom.gameScripts().forEach(run); // from games/list.js
+ctx.Playroom.dashboard.refreshLines(); // adds each game's hubLines
 if (ctx.Playroom && ctx.Playroom.rewards && ctx.Playroom.rewards.voiceLines) {
   Object.assign(registered, ctx.Playroom.rewards.voiceLines());
 }
-if (ctx.Playroom && ctx.Playroom.spaceExplorer && ctx.Playroom.spaceExplorer.data && ctx.Playroom.spaceExplorer.data.WORLDS) {
-  const worlds = ctx.Playroom.spaceExplorer.data.WORLDS;
-  for (const wid of Object.keys(worlds)) {
-    const facts = worlds[wid].facts || [];
-    facts.forEach((f, idx) => {
-      registered['sf:' + wid + '_' + idx] = f;
-    });
-  }
+for (const g of ctx.Playroom.games) {
+  if (g.extraVoiceLines) Object.assign(registered, g.extraVoiceLines());
 }
 process.stdout.write(JSON.stringify(registered));
 """

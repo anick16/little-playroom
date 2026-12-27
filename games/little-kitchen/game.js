@@ -821,6 +821,59 @@ function unmount(){
  activeHintReset = null;
 }
 
+function miniChefHatSvg(){
+ return `<g>
+  <circle cx="-12" cy="-12" r="11" fill="#fff" stroke="#C98A32" stroke-width="2"/>
+  <circle cx="12" cy="-12" r="11" fill="#fff" stroke="#C98A32" stroke-width="2"/>
+  <circle cx="0" cy="-18" r="13" fill="#fff" stroke="#C98A32" stroke-width="2"/>
+  <rect x="-17" y="-8" width="34" height="16" rx="4" fill="#fff" stroke="#C98A32" stroke-width="2"/>
+  <rect x="-17" y="4" width="34" height="5" rx="2" fill="#FFCF33"/>
+ </g>`;
+}
+
+function miniDishSvg(id){
+ if(id === 'pizza'){
+  return `<circle r="34" fill="#EBCB92" stroke="#C98A32" stroke-width="3"/><circle r="27" fill="#E5573B"/><circle r="22" fill="#FFD65C" opacity=".9"/>` +
+   `<circle cx="-9" cy="-6" r="5" fill="#C93B2B"/><circle cx="10" cy="-4" r="5" fill="#C93B2B"/><circle cx="0" cy="10" r="5" fill="#C93B2B"/>`;
+ }
+ if(id === 'pancake'){
+  return `<ellipse cy="14" rx="30" ry="12" fill="#D98F3F"/><ellipse cy="6" rx="30" ry="12" fill="#E6A552"/><ellipse cy="-3" rx="30" ry="12" fill="#F4CF8A"/>` +
+   `<ellipse cy="-5" rx="22" ry="8" fill="#B4601B"/><rect x="-7" y="-12" width="14" height="9" rx="2" fill="#FFE875"/>`;
+ }
+ return `<path d="M-20 4h40l-6 26h-28z" fill="#F092B2" stroke="#C95A7E" stroke-width="2.5"/>` +
+  `<path d="M-24 4Q-24 -22 0 -22T24 4Z" fill="#FFF0F5" stroke="#E0A5BC" stroke-width="2.5"/>` +
+  `<circle cy="-24" r="7" fill="#D81F3F"/>`;
+}
+
+/* ===== Treasure Box keepsakes. icon() is drawn around 0,0 within about 38 units ===== */
+const TREASURES = [
+ { key: 'kitchen:pizza', label: 'PIZZA', bg: '#FFD9CF', icon: () => miniDishSvg('pizza'), corner: { size: 12 } },
+ { key: 'kitchen:pancake', label: 'PANCAKES', bg: '#FFEBB8', icon: () => miniDishSvg('pancake'), corner: { size: 12 } },
+ { key: 'kitchen:cupcake', label: 'CUPCAKE', bg: '#CFF0E4', icon: () => miniDishSvg('cupcake'), corner: { size: 12 } },
+ { key: 'kitchen:chef_order', label: 'CHEF STAR', bg: '#FFE8A3', icon: miniChefHatSvg, iconScale: 1.15 }
+];
+const HUB_LINES = {
+ star_chef: 'Yum! A super chef star!',
+ star_order: 'Super Chef! You counted the toppings perfectly!'
+};
+
+/* ===== Jokes & cheers for this game (voice clips: rw:<id>_q, rw:<id>_a, rw:<id>) ===== */
+const REWARDS = {
+ theme: 'kitchen',
+ jokes: [
+  { id: 'j_kitchen_1', char: 'bear',
+   setup: 'Why did the cookie go to the doctor?',
+   punchline: 'Because it was feeling crummy!' },
+  { id: 'j_kitchen_2', char: 'bunny',
+   setup: 'Why did the banana put on sunscreen?',
+   punchline: 'So it would not peel!' }
+ ],
+ cheers: [
+  { id: 'c_kitchen_1', char: 'bear',
+   text: 'You counted and cooked with so much care! Bear, Bunny, and Frog love your kitchen teamwork!' }
+ ]
+};
+
 Playroom.register({
  id: 'little-kitchen',
  title: 'Little Kitchen',
@@ -834,6 +887,10 @@ Playroom.register({
  iconSvg: CARD_ICON_SVG,
  voicePrefix: '',
  lines: LINES,
+ hubLines: HUB_LINES,
+ save: { prefix: 'kitchen:' },
+ treasures: TREASURES,
+ rewards: REWARDS,
  mount,
  unmount
 });

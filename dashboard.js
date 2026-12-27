@@ -5,23 +5,13 @@ const Playroom = window.Playroom = window.Playroom || {};
 
 function buildHubLines(){
  const spoken = Playroom.progress ? Playroom.progress.getSpokenName() : '';
- return {
+ const lines = {
   home: spoken ? `Hi ${spoken}! What do you want to play?` : 'What do you want to play?',
   treasures: spoken ? `Look at ${spoken}\u2019s treasures!` : 'Look at all your treasures!',
-  locked_space: 'Fly the rocket in Space Explorer to find this sticker!',
-  locked_ocean: 'Dive in Ocean Dive to meet this sea friend!',
   locked_stars: 'Play games to win more shiny stars!',
-  locked_daily: 'Look for the sparkling star on a game to catch today\u2019s surprise!',
-  star_chef: 'Yum! A super chef star!',
-  star_order: 'Super Chef! You counted the toppings perfectly!',
-  star_dress: 'Fabulous! A dress-up star!',
-  star_pet: 'All clean! A happy pet heart!',
-  star_house: 'Hooray! Little House wish stars!',
-  star_bunny: 'Hooray! You found Bear\u2019s party invitations!',
-  star_train: 'Choo choo! You earned a golden train ticket!',
-  star_frog: 'Ribbit! You earned a golden pond star!',
-  star_clock: 'Ding dong! You earned a golden clock star!'
+  locked_daily: 'Look for the sparkling star on a game to catch today\u2019s surprise!'
  };
+ return Object.assign({}, lines, ...(Playroom.games || []).map(g => g.hubLines));
 }
 
 function refreshLines(){
@@ -45,8 +35,7 @@ const SHARED_DEFS = `
 
 function mergedSharedDefs(){
  let html = SHARED_DEFS;
- if(Playroom.spaceArt && Playroom.spaceArt.defs) html += Playroom.spaceArt.defs;
- if(Playroom.oceanArt && Playroom.oceanArt.defs) html += Playroom.oceanArt.defs;
+ for(const game of Playroom.games) if(game.sharedDefs) html += game.sharedDefs();
  return html;
 }
 
@@ -200,165 +189,69 @@ function dailyIconSvg(icon){
  }
 }
 
-function miniChefHatSvg(){
- return `<g>
-  <circle cx="-12" cy="-12" r="11" fill="#fff" stroke="#C98A32" stroke-width="2"/>
-  <circle cx="12" cy="-12" r="11" fill="#fff" stroke="#C98A32" stroke-width="2"/>
-  <circle cx="0" cy="-18" r="13" fill="#fff" stroke="#C98A32" stroke-width="2"/>
-  <rect x="-17" y="-8" width="34" height="16" rx="4" fill="#fff" stroke="#C98A32" stroke-width="2"/>
-  <rect x="-17" y="4" width="34" height="5" rx="2" fill="#FFCF33"/>
- </g>`;
-}
-
-/* ===== Treasure Box Categories & Item Definitions ===== */
-const SPACE_ITEMS = [
- { id: 'mercury', key: 'space:mercury', label: 'MERCURY', say: 'space-explorer:mercury' },
- { id: 'venus', key: 'space:venus', label: 'VENUS', say: 'space-explorer:venus' },
- { id: 'earth', key: 'space:earth', label: 'EARTH', say: 'space-explorer:earth' },
- { id: 'moon', key: 'space:moon', label: 'MOON', say: 'space-explorer:moon' },
- { id: 'mars', key: 'space:mars', label: 'MARS', say: 'space-explorer:mars' },
- { id: 'jupiter', key: 'space:jupiter', label: 'JUPITER', say: 'space-explorer:jupiter' },
- { id: 'saturn', key: 'space:saturn', label: 'SATURN', say: 'space-explorer:saturn' },
- { id: 'uranus', key: 'space:uranus', label: 'URANUS', say: 'space-explorer:uranus' },
- { id: 'neptune', key: 'space:neptune', label: 'NEPTUNE', say: 'space-explorer:neptune' },
- { id: 'custom', key: 'space:custom', label: 'MY PLANET', say: 'space-explorer:builder', isCustom: true }
-];
-
-const OCEAN_ITEMS = [
- { id: 'clownfish', key: 'ocean:clownfish', label: 'CLOWNFISH' },
- { id: 'seahorse', key: 'ocean:seahorse', label: 'SEAHORSE' },
- { id: 'turtle', key: 'ocean:turtle', label: 'SEA TURTLE' },
- { id: 'dolphin', key: 'ocean:dolphin', label: 'DOLPHIN' },
- { id: 'jellyfish', key: 'ocean:jellyfish', label: 'JELLYFISH' },
- { id: 'whale', key: 'ocean:whale', label: 'BLUE WHALE', isPhoto: true },
- { id: 'octopus', key: 'ocean:octopus', label: 'OCTOPUS' },
- { id: 'squid', key: 'ocean:squid', label: 'SQUID' },
- { id: 'manta', key: 'ocean:manta', label: 'MANTA RAY' },
- { id: 'anglerfish', key: 'ocean:anglerfish', label: 'ANGLERFISH' },
- { id: 'glowfish', key: 'ocean:glowfish', label: 'LANTERNFISH' },
- { id: 'dumbo', key: 'ocean:dumbo', label: 'DUMBO OCTO' },
- { id: 'golden_seahorse', key: 'ocean:golden_seahorse', label: 'GOLD HORSE', rare: true },
- { id: 'bottle', key: 'ocean:bottle', label: 'BOTTLE', rare: true }
-];
-
-const STAR_ITEMS = [
- { id: 'pizza', key: 'kitchen:pizza', label: 'PIZZA', group: 'chef', say: 'hub:star_chef', bg: '#FFD9CF' },
- { id: 'pancake', key: 'kitchen:pancake', label: 'PANCAKES', group: 'chef', say: 'hub:star_chef', bg: '#FFEBB8' },
- { id: 'cupcake', key: 'kitchen:cupcake', label: 'CUPCAKE', group: 'chef', say: 'hub:star_chef', bg: '#CFF0E4' },
- { id: 'chef_order', key: 'kitchen:chef_order', label: 'CHEF STAR', group: 'chef_order', say: 'hub:star_order', bg: '#FFE8A3' },
- { id: 'dress_bear', key: 'dress:bear', label: 'BEAR', group: 'dress', charId: 'bear', say: 'hub:star_dress', bg: '#F2E0FA' },
- { id: 'dress_bunny', key: 'dress:bunny', label: 'BUNNY', group: 'dress', charId: 'bunny', say: 'hub:star_dress', bg: '#F2E0FA' },
- { id: 'dress_frog', key: 'dress:frog', label: 'FROG', group: 'dress', charId: 'frog', say: 'hub:star_dress', bg: '#F2E0FA' },
- { id: 'pet_bear', key: 'pet:bear', label: 'BEAR', group: 'pet', charId: 'bear', say: 'hub:star_pet', bg: '#D9F2EC' },
- { id: 'pet_bunny', key: 'pet:bunny', label: 'BUNNY', group: 'pet', charId: 'bunny', say: 'hub:star_pet', bg: '#D9F2EC' },
- { id: 'pet_frog', key: 'pet:frog', label: 'FROG', group: 'pet', charId: 'frog', say: 'hub:star_pet', bg: '#D9F2EC' },
- { id: 'house_stars', key: 'house:stars', label: 'HOUSE', group: 'house', say: 'hub:star_house', bg: '#CDEBFA' },
- { id: 'bh_meadow', key: 'bunnyhop:meadow', label: 'MEADOW', group: 'bunnyhop', tint: '#5CC95B', say: 'hub:star_bunny', bg: '#D8F5D0' },
- { id: 'bh_beach', key: 'bunnyhop:beach', label: 'BEACH', group: 'bunnyhop', tint: '#FF9A3C', say: 'hub:star_bunny', bg: '#FFEBB8' },
- { id: 'bh_snow', key: 'bunnyhop:snow', label: 'SNOW', group: 'bunnyhop', tint: '#58B6F0', say: 'hub:star_bunny', bg: '#D6F0FF' },
- { id: 'nt_golden', key: 'numtrain:golden', label: 'TRAIN STAR', group: 'numtrain', say: 'hub:star_train', bg: '#FFE6D6' },
- { id: 'lph_dragonfly', key: 'lilyhop:dragonfly', label: 'POND STAR', group: 'lilyhop', say: 'hub:star_frog', bg: '#D8F5E0' },
- { id: 'pc_star', key: 'clock:star', label: 'CLOCK STAR', group: 'clock', say: 'hub:star_clock', bg: '#FFE8C7' }
-];
-
-function miniTrainSvg(){
- return `<rect x="-26" y="-12" width="44" height="24" rx="5" fill="#E5432D" stroke="#A62A1B" stroke-width="2.5"/>` +
-  `<rect x="-26" y="-26" width="22" height="18" rx="4" fill="#E5432D" stroke="#A62A1B" stroke-width="2.5"/>` +
-  `<rect x="6" y="-24" width="10" height="14" rx="3" fill="#34508F"/>` +
-  `<path d="M18 0L30 12H18Z" fill="#FFCF33"/>` +
-  `<circle cx="-14" cy="14" r="7" fill="#34508F" stroke="#FFCF33" stroke-width="2.5"/>` +
-  `<circle cx="8" cy="14" r="7" fill="#34508F" stroke="#FFCF33" stroke-width="2.5"/>`;
-}
-
-function miniLilySvg(){
- return `<ellipse cy="12" rx="28" ry="11" fill="#3FB35E" stroke="#24733B" stroke-width="2.5"/>` +
-  `<ellipse cx="-12" cy="-14" rx="14" ry="5" fill="#E6FAFF" stroke="#7ACCE6" stroke-width="1.5" transform="rotate(-18 -12 -14)"/>` +
-  `<ellipse cx="12" cy="-14" rx="14" ry="5" fill="#E6FAFF" stroke="#7ACCE6" stroke-width="1.5" transform="rotate(18 12 -14)"/>` +
-  `<rect x="-3" y="-20" width="6" height="24" rx="3" fill="#FFCF33" stroke="#C98A00" stroke-width="2"/>` +
-  `<circle cy="-22" r="5.5" fill="#FFCF33" stroke="#C98A00" stroke-width="2"/>`;
-}
-
-function miniClockSvg(){
- return `<path d="M-22 -24A10 10 0 0 1 -6 -30Z" fill="#FFCF33" stroke="#C98A00" stroke-width="2" stroke-linejoin="round"/>` +
-  `<path d="M22 -24A10 10 0 0 0 6 -30Z" fill="#FFCF33" stroke="#C98A00" stroke-width="2" stroke-linejoin="round"/>` +
-  `<circle r="26" fill="#F29B2E" stroke="#B86214" stroke-width="2.5"/>` +
-  `<circle r="20" fill="#FFFDF5" stroke="#FFE3A8" stroke-width="1.5"/>` +
-  `<line x1="0" y1="2" x2="0" y2="-13" stroke="#2D7DD2" stroke-width="3.5" stroke-linecap="round"/>` +
-  `<line x1="-2" y1="0" x2="11" y2="0" stroke="#E5432D" stroke-width="4.5" stroke-linecap="round"/>` +
-  `<circle r="3.5" fill="#FFCF33" stroke="#34508F" stroke-width="1.5"/>`;
-}
-
-function miniDishSvg(id){
- if(id === 'pizza'){
-  return `<circle r="34" fill="#EBCB92" stroke="#C98A32" stroke-width="3"/><circle r="27" fill="#E5573B"/><circle r="22" fill="#FFD65C" opacity=".9"/>` +
-   `<circle cx="-9" cy="-6" r="5" fill="#C93B2B"/><circle cx="10" cy="-4" r="5" fill="#C93B2B"/><circle cx="0" cy="10" r="5" fill="#C93B2B"/>`;
- }
- if(id === 'pancake'){
-  return `<ellipse cy="14" rx="30" ry="12" fill="#D98F3F"/><ellipse cy="6" rx="30" ry="12" fill="#E6A552"/><ellipse cy="-3" rx="30" ry="12" fill="#F4CF8A"/>` +
-   `<ellipse cy="-5" rx="22" ry="8" fill="#B4601B"/><rect x="-7" y="-12" width="14" height="9" rx="2" fill="#FFE875"/>`;
- }
- return `<path d="M-20 4h40l-6 26h-28z" fill="#F092B2" stroke="#C95A7E" stroke-width="2.5"/>` +
-  `<path d="M-24 4Q-24 -22 0 -22T24 4Z" fill="#FFF0F5" stroke="#E0A5BC" stroke-width="2.5"/>` +
-  `<circle cy="-24" r="7" fill="#D81F3F"/>`;
-}
-
-function miniHouseSvg(){
- return `<path d="M-24 -2H24V28H-24z" fill="#FFE6A3" stroke="#C99844" stroke-width="2.5"/>` +
-  `<path d="M0 -28L32 -2H-32z" fill="#E5533D" stroke="#A62E1D" stroke-width="2.5" stroke-linejoin="round"/>` +
-  `<path d="M-7 28V12Q-7 5 0 5T7 12V28z" fill="#5C76C9"/>` +
-  `<rect x="-18" y="6" width="8" height="8" rx="2" fill="#8ED6F7"/>` +
-  `<rect x="10" y="6" width="8" height="8" rx="2" fill="#8ED6F7"/>`;
-}
-
 function miniHeartSvg(r = 16){
  return `<path d="M0 ${r}Q${-r * 1.4} ${r * .05} ${-r} ${-r * .55} ${-r * .55} ${-r * 1.1} 0 ${-r * .38} ${r * .55} ${-r * 1.1} ${r} ${-r * .55} ${r * 1.4} ${r * .05} 0 ${r}z" fill="#F0507E" stroke="#C42F5C" stroke-width="2"/>`;
 }
 
-function tabIconSvg(tabId){
- if(tabId === 'space'){
-  return `<g transform="scale(.56) rotate(22)">
-   <path d="M-12 18L-24 34L-8 28zM12 18L24 34L8 28z" fill="#E5432D"/>
-   <path d="M0 -34Q18 -14 14 22H-14Q-18 -14 0 -34z" fill="#F5F8FC" stroke="#34508F" stroke-width="4"/>
-   <path d="M0 -34Q11 -20 12 -6H-12Q-11 -20 0 -34z" fill="#E5432D"/>
-   <circle cy="2" r="8" fill="#58B6F0" stroke="#FFCF33" stroke-width="3"/>
-  </g>`;
- }
- if(tabId === 'ocean'){
-  if(Playroom.oceanArt && Playroom.oceanArt.creatureSvg){
-   return `<g transform="scale(.48)">${Playroom.oceanArt.creatureSvg('octopus', { glow: false })}</g>`;
-  }
-  return `<circle r="16" fill="#1E9AD6"/>`;
- }
- if(tabId === 'daily'){
-  return `<g transform="translate(-5 -2)">${starPath(16, '#FFE047', '#D99B16')}</g><g transform="translate(12 -12)">${starPath(8, '#FF79B0')}</g>`;
- }
- return starPath(20, '#FFCF33', '#D99B16');
+/* ===== Treasure Box pages =====
+   A game with a `treasureTab` gets its own page; every other game's `treasures` share the Stars page. */
+function dailyTab(){
+ const daily = (Playroom.progress && Playroom.progress.DAILY_SURPRISES) || [];
+ return {
+  id: 'daily', label: 'DAILY', color: '#C97B18', bg: '#FFEFC4', slotFill: '#FFF2C7', cols: [3, 2],
+  locked: 'hub:locked_daily',
+  icon: () => `<g transform="translate(-5 -2)">${starPath(16, '#FFE047', '#D99B16')}</g><g transform="translate(12 -12)">${starPath(8, '#FF79B0')}</g>`,
+  items: daily.map(d => ({
+   key: d.badgeKey,
+   label: d.title,
+   rare: true,
+   icon: () => dailyIconSvg(d.icon),
+   iconScale: 38 / 36,
+   corner: null,
+   onTap(){
+    Playroom.audio.snd.yay();
+    Playroom.audio.sayText(d.spoken, true);
+   }
+  }))
+ };
 }
 
-function getDailyItems(){
- return (Playroom.progress && Playroom.progress.DAILY_SURPRISES) || [];
+function treasureTabs(){
+ const own = [], shared = [];
+ for(const game of Playroom.games){
+  const items = (game.treasures || []).map(t => Object.assign({}, t, { game }));
+  if(!items.length) continue;
+  if(game.treasureTab) own.push(Object.assign({}, game.treasureTab, { items }));
+  else shared.push(...items);
+ }
+ const stars = {
+  id: 'stars', label: 'STARS', color: '#D99B16', bg: '#FFF0C2', cols: [5, 3],
+  locked: 'hub:locked_stars',
+  icon: () => starPath(20, '#FFCF33', '#D99B16'),
+  items: shared
+ };
+ return own.concat(stars, dailyTab()).filter(t => t.items.length);
 }
 
-function countTab(tabId, progress){
- if(tabId === 'space'){
-  return [SPACE_ITEMS.filter(it => progress.hasTreasure(it.key)).length, SPACE_ITEMS.length];
+/* Picture for one keepsake. A game can take over completely with its own art(). */
+function treasureArt(item, r, unlocked, meta){
+ if(item.art) return item.art({ r, unlocked, meta });
+ const at = (x, y, svg) => `<g transform="translate(${(r * x).toFixed(1)} ${(r * y).toFixed(1)})">${svg}</g>`;
+ let raw = `<g transform="scale(${((r / 38) * (item.iconScale || 1)).toFixed(2)})">${item.icon ? item.icon() : starPath(24, '#FFCF33', '#D99B16')}</g>`;
+ if(item.corner !== null){
+  const c = Object.assign({ type: 'star', size: 14, fill: '#FFCF33', stroke: '#D99B16' }, item.corner);
+  raw += at(0.72, -0.7, c.type === 'heart' ? miniHeartSvg(c.size) : starPath(c.size, c.fill, c.stroke));
  }
- if(tabId === 'ocean'){
-  return [OCEAN_ITEMS.filter(it => progress.hasTreasure(it.key)).length, OCEAN_ITEMS.length];
+ if(item.showCount && unlocked && meta && meta.count > 0){
+  raw += at(-0.7, -0.68, `<circle r="13" fill="#34508F" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="13" font-weight="800" fill="#FFCF33" style="font-family:inherit">${meta.count}</text>`);
  }
- if(tabId === 'daily'){
-  const daily = getDailyItems();
-  return [daily.filter(it => progress.hasTreasure(it.badgeKey)).length, daily.length];
- }
- return [STAR_ITEMS.filter(it => progress.hasTreasure(it.key)).length, STAR_ITEMS.length];
+ return unlocked ? raw : `<g opacity=".26">${raw}</g>`;
 }
+
+const countTab = (tab, progress) => tab.items.filter(it => progress.hasTreasure(it.key)).length;
 
 function totalUnlocked(progress){
- const [s] = countTab('space', progress);
- const [o] = countTab('ocean', progress);
- const [t] = countTab('stars', progress);
- const [d] = countTab('daily', progress);
- return s + o + t + d;
+ return treasureTabs().reduce((sum, tab) => sum + countTab(tab, progress), 0);
 }
 
 function mount(ctx){
@@ -370,7 +263,7 @@ function mount(ctx){
  let cardNodes = [];
  let chestNode = null;
  let viewMode = 'home'; // 'home' | 'treasure'
- let activeTab = 'space';
+ let activeTab = '';
 
  if(progress) progress.syncFromSaves();
  refreshLines();
@@ -691,22 +584,18 @@ function mount(ctx){
    );
   }
 
-  /* 4 Big Category Tabs */
+  /* Big Category Tabs */
+  const tabs = treasureTabs();
+  const tab = tabs.find(t => t.id === activeTab) || tabs[0];
   const tabY = panelTop + 50;
   const tabGap = wide ? 18 : 10;
-  const tabW = Math.min(210, (panelW - 44 - tabGap * 3) / 4);
+  const tabW = Math.min(210, (panelW - 44 - tabGap * (tabs.length - 1)) / tabs.length);
   const tabH = 66;
-  const tabs = [
-   { id: 'space', label: 'SPACE', color: '#4B6BD6', bg: '#E3ECFF' },
-   { id: 'ocean', label: 'OCEAN', color: '#1E9AD6', bg: '#D6F5FF' },
-   { id: 'stars', label: 'STARS', color: '#D99B16', bg: '#FFF0C2' },
-   { id: 'daily', label: 'DAILY', color: '#C97B18', bg: '#FFEFC4' }
-  ];
-
   tabs.forEach((tb, i) => {
    const tx = (i - (tabs.length - 1) / 2) * (tabW + tabGap);
-   const isOn = activeTab === tb.id;
-   const [got, tot] = progress ? countTab(tb.id, progress) : [0, 0];
+   const isOn = tab.id === tb.id;
+   const got = progress ? countTab(tb, progress) : 0;
+   const tot = tb.items.length;
    const pillW = wide ? 52 : 44;
    const iconX = showLabels ? -tabW * 0.34 : -22;
    const textHtml = showLabels
@@ -714,7 +603,7 @@ function mount(ctx){
     : '';
    const tabHtml =
     `<path d="${roundedCardPath(tabW, tabH, 20)}" fill="${isOn ? tb.color : tb.bg}" stroke="${isOn ? '#34508F' : tb.color}" stroke-width="${isOn ? 4.5 : 3}"/>` +
-    `<g transform="translate(${iconX.toFixed(1)} 0) scale(${wide ? 0.92 : 0.78})">${tabIconSvg(tb.id)}</g>` +
+    `<g transform="translate(${iconX.toFixed(1)} 0) scale(${wide ? 0.92 : 0.78})">${tb.icon()}</g>` +
     textHtml +
     `<g transform="translate(${(tabW / 2 - pillW / 2 - 8).toFixed(1)} 0)">
       <rect x="${-pillW / 2}" y="-13" width="${pillW}" height="26" rx="13" fill="${isOn ? '#FFCF33' : '#fff'}" stroke="${isOn ? '#fff' : tb.color}" stroke-width="2"/>
@@ -725,7 +614,7 @@ function mount(ctx){
    tg.style.cursor = 'pointer';
    tg.btnRepeat = true;
    tg.btn = () => {
-    if(activeTab !== tb.id){
+    if(tab.id !== tb.id){
      clearTreasureToast();
      activeTab = tb.id;
      drawTreasureBox();
@@ -740,19 +629,8 @@ function mount(ctx){
   const gridH = Math.max(240, gridBot - gridTop);
   const gridCY = (gridTop + gridBot) / 2;
 
-  const items = activeTab === 'space' ? SPACE_ITEMS
-   : activeTab === 'ocean' ? OCEAN_ITEMS
-   : activeTab === 'daily' ? getDailyItems().map(d => ({
-      id: d.id, key: d.badgeKey, label: d.title, icon: d.icon, spoken: d.spoken, color: d.color, rare: true
-     }))
-   : STAR_ITEMS;
-
-  let cols = 4;
-  if(activeTab === 'space') cols = wide ? 5 : 4;
-  else if(activeTab === 'ocean') cols = wide ? 5 : 4;
-  else if(activeTab === 'daily') cols = wide ? 3 : 2;
-  else cols = wide ? 5 : 3;
-
+  const items = tab.items;
+  const cols = (tab.cols || [5, 4])[wide ? 0 : 1];
   const rows = Math.ceil(items.length / cols);
   const gapX = wide ? 18 : 12;
   const gapY = wide ? 18 : 12;
@@ -774,97 +652,12 @@ function mount(ctx){
    const artR = Math.min(slotW, slotH) * 0.3;
    const artY = showLabels && unlocked ? -slotH * 0.08 : 0;
 
-   let artHtml = '';
-   const tMeta = progress ? progress.getTreasure(item.key) : null;
-   if(activeTab === 'space'){
-    const raw = item.isCustom
-     ? (Playroom.spaceArt ? Playroom.spaceArt.customPlanetSvg(artR * 0.92) : `<circle r="${artR * 0.8}" fill="#A471F5"/>`)
-     : (Playroom.spaceArt ? Playroom.spaceArt.planetSvg(item.id, artR) : `<circle r="${artR * 0.8}" fill="#69B4FF"/>`);
-    artHtml = unlocked ? raw : `<g opacity=".26">${raw}</g>`;
-   }else if(activeTab === 'ocean'){
-    const isPhoto = item.isPhoto || (tMeta && tMeta.photo);
-    if(isPhoto && Playroom.oceanArt && Playroom.oceanArt.photoCardSvg){
-     const photoScale = (artR / 56) * 0.92;
-     const raw = `<g transform="rotate(-4)">${Playroom.oceanArt.photoCardSvg(item.id, photoScale, false)}</g>`;
-     artHtml = unlocked ? raw : `<g filter="url(#odSil)" opacity=".65">${raw}</g>`;
-    }else if(item.isPhoto && Playroom.oceanArt && Playroom.oceanArt.whalePhotoCardSvg){
-     const photoScale = (artR / 56) * 0.92;
-     const raw = `<g transform="rotate(-4)">${Playroom.oceanArt.whalePhotoCardSvg(photoScale)}</g>`;
-     artHtml = unlocked ? raw : `<g filter="url(#odSil)" opacity=".65">${raw}</g>`;
-    }else if(Playroom.oceanArt && Playroom.oceanArt.creatureSvg){
-     const s = artR / 44;
-     const raw = `<g transform="scale(${s.toFixed(2)})">${Playroom.oceanArt.creatureSvg(item.id, { glow: unlocked })}</g>`;
-     artHtml = unlocked ? raw : `<g filter="url(#odSil)">${raw}</g>`;
-    }
-   }else if(activeTab === 'daily'){
-    const s = artR / 36;
-    const raw = `<g transform="scale(${s.toFixed(2)})">${dailyIconSvg(item.icon)}</g>`;
-    artHtml = unlocked ? raw : `<g opacity=".24">${raw}</g>`;
-   }else{
-    const s = artR / 38;
-    let raw = '';
-    if(item.group === 'chef'){
-     raw = `<g transform="scale(${s.toFixed(2)})">${miniDishSvg(item.id)}</g><g transform="translate(${(artR * 0.72).toFixed(1)} ${(-artR * 0.7).toFixed(1)})">${starPath(12, '#FFCF33', '#D99B16')}</g>`;
-    }else if(item.group === 'chef_order'){
-     raw = `<g transform="scale(${(s * 1.15).toFixed(2)})">${miniChefHatSvg()}</g><g transform="translate(${(artR * 0.72).toFixed(1)} ${(-artR * 0.68).toFixed(1)})">${starPath(14, '#FFCF33', '#D99B16')}</g>`;
-    }else if(item.group === 'dress'){
-     const ch = Playroom.characters && Playroom.characters[item.charId];
-     raw = ch
-      ? `<g transform="translate(0 ${(artR * 0.62).toFixed(1)}) scale(${(s * 0.34).toFixed(2)})">${ch.render(false)}</g><g transform="translate(${(artR * 0.72).toFixed(1)} ${(-artR * 0.68).toFixed(1)})">${starPath(12, '#FFCF33', '#D99B16')}</g>`
-      : starPath(artR * 0.7, '#FFCF33');
-    }else if(item.group === 'pet'){
-     const ch = Playroom.characters && Playroom.characters[item.charId];
-     raw = ch
-      ? `<g transform="translate(0 ${(artR * 0.62).toFixed(1)}) scale(${(s * 0.34).toFixed(2)})">${ch.render(false)}</g><g transform="translate(${(artR * 0.68).toFixed(1)} ${(-artR * 0.64).toFixed(1)})">${miniHeartSvg(11)}</g>`
-      : miniHeartSvg(artR * 0.6);
-    }else if(item.group === 'bunnyhop'){
-     raw = (Playroom.bunnyHopArt && Playroom.bunnyHopArt.invitationSvg)
-      ? `<g transform="scale(${(s * 0.85).toFixed(2)})">${Playroom.bunnyHopArt.invitationSvg(1)}</g>`
-      : starPath(artR * 0.65, item.tint || '#FFCF33');
-     raw += `<g transform="translate(${(artR * 0.7).toFixed(1)} ${(-artR * 0.68).toFixed(1)})">${starPath(11, item.tint || '#FFCF33')}</g>`;
-    }else if(item.group === 'numtrain'){
-     const meta = progress ? progress.getTreasure('numtrain:golden') : null;
-     const tCount = meta && meta.count ? meta.count : 0;
-     raw = `<g transform="scale(${s.toFixed(2)})">${miniTrainSvg()}</g>` +
-      `<g transform="translate(${(artR * 0.72).toFixed(1)} ${(-artR * 0.7).toFixed(1)})">${starPath(14, '#FFCF33', '#D99B16')}</g>` +
-      (unlocked && tCount > 0
-       ? `<g transform="translate(${(-artR * 0.7).toFixed(1)} ${(-artR * 0.68).toFixed(1)})"><circle r="13" fill="#34508F" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="13" font-weight="800" fill="#FFCF33" style="font-family:inherit">${tCount}</text></g>`
-       : '');
-    }else if(item.group === 'lilyhop'){
-     const meta = progress ? progress.getTreasure('lilyhop:dragonfly') : null;
-     const lCount = meta && meta.count ? meta.count : 0;
-     raw = `<g transform="scale(${s.toFixed(2)})">${miniLilySvg()}</g>` +
-      `<g transform="translate(${(artR * 0.72).toFixed(1)} ${(-artR * 0.7).toFixed(1)})">${starPath(14, '#FFCF33', '#D99B16')}</g>` +
-      (unlocked && lCount > 0
-       ? `<g transform="translate(${(-artR * 0.7).toFixed(1)} ${(-artR * 0.68).toFixed(1)})"><circle r="13" fill="#34508F" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="13" font-weight="800" fill="#FFCF33" style="font-family:inherit">${lCount}</text></g>`
-       : '');
-    }else if(item.group === 'clock'){
-     const meta = progress ? progress.getTreasure('clock:star') : null;
-     const cCount = meta && meta.count ? meta.count : 0;
-     raw = `<g transform="scale(${s.toFixed(2)})">${miniClockSvg()}</g>` +
-      `<g transform="translate(${(artR * 0.72).toFixed(1)} ${(-artR * 0.7).toFixed(1)})">${starPath(14, '#FFCF33', '#D99B16')}</g>` +
-      (unlocked && cCount > 0
-       ? `<g transform="translate(${(-artR * 0.7).toFixed(1)} ${(-artR * 0.68).toFixed(1)})"><circle r="13" fill="#34508F" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="13" font-weight="800" fill="#FFCF33" style="font-family:inherit">${cCount}</text></g>`
-       : '');
-    }else{
-     const meta = progress ? progress.getTreasure('house:stars') : null;
-     const hCount = meta && meta.count ? meta.count : 0;
-     raw = `<g transform="scale(${s.toFixed(2)})">${miniHouseSvg()}</g>` +
-      `<g transform="translate(${(artR * 0.72).toFixed(1)} ${(-artR * 0.7).toFixed(1)})">${starPath(14, '#FFCF33', '#D99B16')}</g>` +
-      (unlocked && hCount > 0
-       ? `<g transform="translate(${(-artR * 0.7).toFixed(1)} ${(-artR * 0.68).toFixed(1)})"><circle r="13" fill="#34508F" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="13" font-weight="800" fill="#FFCF33" style="font-family:inherit">${hCount}</text></g>`
-       : '');
-    }
-    artHtml = unlocked ? raw : `<g opacity=".26">${raw}</g>`;
-   }
-
-   const cardFill = unlocked
-    ? (activeTab === 'space' ? '#23316B' : activeTab === 'ocean' ? '#D6F5FF' : activeTab === 'daily' ? '#FFF2C7' : (item.bg || '#FFF0C2'))
-    : '#EFE6D2';
+   const artHtml = treasureArt(item, artR, unlocked, progress ? progress.getTreasure(item.key) : null);
+   const cardFill = unlocked ? (tab.slotFill || item.bg || '#FFF0C2') : '#EFE6D2';
    const stroke = unlocked
-    ? (item.rare ? '#FFCF33' : activeTab === 'space' ? '#7090F0' : activeTab === 'ocean' ? '#2898D6' : '#E8A838')
+    ? (item.rare ? '#FFCF33' : tab.slotStroke || '#E8A838')
     : '#D5C9B0';
-   const textColor = activeTab === 'space' ? '#FFF8DC' : '#34508F';
+   const textColor = tab.textColor || '#34508F';
    const labelFs = Math.max(12, Math.min(16, slotW * 0.11));
    const labelHtml = unlocked && showLabels
     ? `<text y="${(slotH / 2 - 14).toFixed(1)}" text-anchor="middle" font-size="${labelFs.toFixed(1)}" font-weight="800" fill="${textColor}" style="font-family:inherit">${escapeXml(item.label)}</text>`
@@ -885,64 +678,19 @@ function mount(ctx){
    g.btn = () => {
     if(!unlocked){
      Playroom.audio.snd.plop();
-     const lockKey = activeTab === 'space' ? 'hub:locked_space'
-      : activeTab === 'ocean' ? 'hub:locked_ocean'
-      : activeTab === 'daily' ? 'hub:locked_daily'
-      : 'hub:locked_stars';
-     Playroom.audio.say(lockKey, true);
+     Playroom.audio.say(tab.locked || 'hub:locked_stars', true);
      return;
     }
-    /* Pop bounce + confetti + themed joke / growth-mindset cheer / funny Space fact */
+    /* Pop bounce + confetti, then whatever this keepsake does (default: a joke or cheer from its game) */
     g.innerHTML = `<g class="pop">${innerHtml}</g>`;
     if(ctx.burst) ctx.burst(ix, iy, ['#FFCF33', '#F0507E', '#6BE675', '#6EC4FF', '#fff'], 14);
-    if(activeTab === 'daily'){
-     Playroom.audio.snd.yay();
-     if(Playroom.audio.sayText) Playroom.audio.sayText(item.spoken, true);
-    }else if(activeTab === 'stars'){
-     const themeMap = {
-      chef: 'kitchen', chef_order: 'kitchen', dress: 'dress', pet: 'pet',
-      house: 'house', bunnyhop: 'bunny', numtrain: 'train', lilyhop: 'pond', clock: 'clock'
-     };
-     const rwTheme = themeMap[item.group] || 'clock';
-     if(Playroom.rewards){
-      const rw = Playroom.rewards.pick(rwTheme);
-      showTreasureReward(rw);
-     }else{
-      Playroom.audio.snd.yay();
-      Playroom.audio.say(item.say, true);
-     }
-    }else if(activeTab === 'space'){
-     Playroom.audio.snd.ding();
-     const kidKey = 'kid:space:' + item.id;
-     if(Playroom.audio.hasClip && Playroom.audio.hasClip(kidKey)){
-      clearTreasureToast();
-      Playroom.audio.playClip(kidKey, true);
-     }else if(Playroom.spaceExplorer && Playroom.spaceExplorer.data && Playroom.spaceExplorer.data.WORLDS && Playroom.spaceExplorer.data.WORLDS[item.id]){
-      const w = Playroom.spaceExplorer.data.WORLDS[item.id];
-      const facts = w.facts || [];
-      if(facts.length){
-       const fi = (spaceFactCursor[item.id] || 0) % facts.length;
-       spaceFactCursor[item.id] = (fi + 1) % facts.length;
-       showTreasureFact(w.name + ' FACT!', facts[fi], 'sf:' + item.id + '_' + fi, 'bunny');
-      }else{
-       Playroom.audio.say(item.say, true);
-      }
-     }else{
-      Playroom.audio.say(item.say, true);
-     }
-    }else{
-     Playroom.audio.snd.splash();
-     const kidKey = 'kid:ocean:' + item.id;
-     if(Playroom.audio.hasClip && Playroom.audio.hasClip(kidKey)){
-      clearTreasureToast();
-      Playroom.audio.playClip(kidKey, true);
-     }else if(Playroom.rewards){
-      const rw = Playroom.rewards.pick('ocean');
-      showTreasureReward(rw);
-     }else{
-      Playroom.audio.say('ocean-dive:' + item.id, true);
-     }
-    }
+    const ui = {
+     clearToast: clearTreasureToast,
+     showFact: showTreasureFact,
+     showReward: () => showTreasureReward(Playroom.rewards.pick(item.game && item.game.rewards && item.game.rewards.theme))
+    };
+    if(item.onTap) item.onTap(item, ui);
+    else ui.showReward();
    };
   });
 
@@ -953,7 +701,6 @@ function mount(ctx){
   treasureToastHost.btn = () => clearTreasureToast();
  }
 
- const spaceFactCursor = {};
  let treasureToastHost = null;
 
  function clearTreasureToast(){
@@ -1010,12 +757,9 @@ function mount(ctx){
  }
 
  function pickDefaultTab(){
-  if(!progress) return 'space';
-  if(countTab('space', progress)[0] > 0) return 'space';
-  if(countTab('ocean', progress)[0] > 0) return 'ocean';
-  if(countTab('stars', progress)[0] > 0) return 'stars';
-  if(countTab('daily', progress)[0] > 0) return 'daily';
-  return 'space';
+  const tabs = treasureTabs();
+  const started = progress && tabs.find(t => countTab(t, progress) > 0);
+  return (started || tabs[0]).id;
  }
 
  function openTreasureBox(){

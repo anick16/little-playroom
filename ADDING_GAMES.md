@@ -1,6 +1,6 @@
 # Little Playroom — Hosting & Adding New Games
 
-**Little Playroom** is a zero-build, offline-ready multi-game web app designed for young children (ages 2–5): no ads, no external links, no fail states, no countdown timers, and tap works alongside drag.
+**Little Playroom** is a zero-build, offline-ready multi-game web app designed for young children (ages 2–7): no ads, no external links, no fail states, no countdown timers, and tap works alongside drag.
 
 Every game automatically appears on the child-friendly Dashboard, can be shown/hidden or given a `NEW!` ribbon in **Grown-ups**, can award keepsakes into the shared **Home Treasure Box**, and gets its own section in the **Grown-ups** voice recorder (hold the gear icon on the Dashboard for 2 seconds).
 
@@ -20,7 +20,9 @@ Because everything uses plain HTML, CSS, JavaScript, and relative paths (`./...`
 
 ---
 
-## 2. How to Add a New Game (3 Steps)
+## 2. How to Add a New Game (2 Steps)
+
+One folder and one line. A game describes itself in `Playroom.register(...)`, so the Dashboard, Treasure Box, Grown-ups reset, jokes and offline list all pick it up.
 
 ### Step 1: Create `games/<id>/game.js`
 Wrap your game in an IIFE and register it with `Playroom.register(...)`:
@@ -75,8 +77,28 @@ Playroom.register({
   themeColor: '#D9F0EC',
   cardBg: '#D9F0EC',
   cardAccent: '#4FA3A5',
+  ageGroup: '4-6',            // '2-4', '4-6' or '5-7': the Grown-ups age filter
+  ageLabel: '4–6',
+  ageMin: 4,
   iconSvg: '<circle r="50" fill="#4FA3A5"/>',
   lines: LINES,
+
+  // Everything below is optional
+  // hubLines: { locked_mygame: 'Play My Game to unlock this sticker!' }, // only needed for custom treasureTab.locked or custom onTap audio
+  save: {
+    key: 'mg-state-v1',       // this game's own localStorage key; "Reset" clears it
+    prefix: 'mygame:',        // its treasures start with this; "Reset" clears them
+    treasures: d => (d.stars | 0) > 0 ? { 'mygame:star': { count: d.stars | 0 } } : {}
+  },
+  treasures: [
+    { key: 'mygame:star', label: 'MY STAR', bg: '#D9F0EC', icon: () => '<circle r="24" fill="#4FA3A5"/>', showCount: true }
+  ],
+  rewards: {                  // said when a treasure is tapped; ids must be unique across games
+    theme: 'mygame',
+    jokes: [{ id: 'j_mygame_1', char: 'frog', setup: 'Question?', punchline: 'Funny answer!' }],
+    cheers: [{ id: 'c_mygame_1', char: 'bear', text: 'You kept trying!' }]
+  },
+
   mount,
   unmount
 });
@@ -85,22 +107,29 @@ Playroom.register({
 
 > **Voice key tip**: By default, `Playroom.register` namespaces your prompts as `<id>:<key>` so two games can both have a `home` or `feed` prompt without colliding. (Little Kitchen explicitly sets `voicePrefix: ''` only to stay backward-compatible with previously saved recordings.)
 
-### Step 2: Load the script in `index.html`
-Add one line after the shared scripts (`shared/characters.js`, `shared/progress.js`, `shared/audio.js`, `shared/core.js`, `dashboard.js`):
-
-```html
-<script src="games/my-game/game.js"></script>
-```
-
-### Step 3: Add it to `ASSETS` in `sw.js`
-So the game works offline on an iPad:
+### Step 2: Add one line to `games/list.js`
 
 ```js
-const ASSETS = [
-  // ...existing files
-  'games/my-game/game.js'
-];
+{ id: 'my-game' }
 ```
+
+`index.html` loads the game from this list and `sw.js` saves the same files for offline play. The order here sets the order within the same `ageMin` group (the shelf sorts by `ageMin` first) and the Stars tab order. Then bump `C` in `sw.js` so iPads fetch the new version.
+
+To remove a game, delete its line. Its saved progress stays on the device.
+
+### What each `treasures` entry can have
+
+| Field | Meaning |
+|---|---|
+| `key`, `label`, `bg` | Treasure key, the word under the picture, and card colour |
+| `icon()` | SVG drawn around `0,0`, within about 38 units each way |
+| `iconScale` | Makes the picture bigger or smaller (default `1`) |
+| `corner` | Small corner star: `{ size, fill, stroke, type: 'star' or 'heart' }`, or `null` for none |
+| `showCount` | Shows the saved `count` as a badge |
+| `art({ r, unlocked, meta })` | Draws the whole picture yourself instead of `icon()` |
+| `onTap(item, ui)` | Replaces the usual joke or cheer (`ui.showReward()`, `ui.showFact(...)`, `ui.clearToast()`) |
+
+Treasures share the **Stars** page. A game with lots of them can have its own page with `treasureTab` (see Space Explorer and Ocean Dive). The Stars page has 17 and fits about 20 on an iPad, so prefer one treasure per game with a count.
 
 ### Optional: Multi-File Plain-`<script>` Convention
 As games grow beyond ~1,000 lines, split them into plain `<script>` files (still zero-build, no ES modules needed) loaded in order:
@@ -108,7 +137,7 @@ As games grow beyond ~1,000 lines, split them into plain `<script>` files (still
 2. `games/<id>/art.js` — pure SVG artwork helpers
 3. `games/<id>/game.js` — scene logic and `Playroom.register(...)`
 
-List all three files in both `index.html` and `sw.js` `ASSETS`.
+List them in order in `games/list.js`: `{ id: 'my-game', scripts: ['data.js', 'art.js', 'game.js'] }`. Pictures or extra pages go in `offline: ['picture.png']`.
 
 ---
 
@@ -132,7 +161,7 @@ List all three files in both `index.html` and `sw.js` `ASSETS`.
 
 ## 4. Shared Progress & Treasure Box API (`shared/progress.js`)
 
-`Playroom.progress` stores unified state under `localStorage['lp-progress-v1']` and automatically migrates existing per-game saves (`se-state-v1`, `od-state-v1`, `lh-state`) on startup and whenever the Dashboard or Treasure Box opens.
+`Playroom.progress` stores unified state under `localStorage['lp-progress-v1']` and reads each game's own save (through its `save.treasures`) on startup and whenever the Dashboard or Treasure Box opens.
 
 ```js
 // Unlock a keepsake in the Home Treasure Box (returns true if newly unlocked)
@@ -144,12 +173,4 @@ if (Playroom.progress) {
 const showWords = Playroom.progress ? Playroom.progress.getWordLabels() : true;
 ```
 
-Currently registered Treasure Box prefixes:
-- `space:` — Space Explorer planet stickers (`moon`, `mars`, `jupiter`, `saturn`, `neptune`, `earth`) + `custom`
-- `ocean:` — Ocean Dive creatures (12 main + `golden_seahorse`, `bottle`)
-- `kitchen:` — Little Kitchen Chef Stars (`pizza`, `pancake`, `cupcake`)
-- `dress:` — Dress-Up Stars (`bear`, `bunny`, `frog`)
-- `pet:` — Pet Care Hearts (`bear`, `bunny`, `frog`)
-- `house:` — Little House Wish Stars (`stars` with `{ count, won }`)
-
-When adding a new resettable game, register its `storageKey` and `prefix` in `GAME_RESET_MAP` inside `shared/progress.js`.
+Prefixes already in use: `space:`, `ocean:`, `kitchen:`, `dress:`, `pet:`, `house:`, `bunnyhop:`, `numtrain:`, `lilyhop:`, `clock:`, `daily:`. Never rename a `save.key`, `prefix`, treasure `key` or joke/cheer `id` once it is live: children's saves and the voice clips are matched by them.

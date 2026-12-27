@@ -28,6 +28,46 @@ function mount(ctx){
  location.href = URL_;
 }
 
+function miniHouseSvg(){
+ return `<path d="M-24 -2H24V28H-24z" fill="#FFE6A3" stroke="#C99844" stroke-width="2.5"/>` +
+  `<path d="M0 -28L32 -2H-32z" fill="#E5533D" stroke="#A62E1D" stroke-width="2.5" stroke-linejoin="round"/>` +
+  `<path d="M-7 28V12Q-7 5 0 5T7 12V28z" fill="#5C76C9"/>` +
+  `<rect x="-18" y="6" width="8" height="8" rx="2" fill="#8ED6F7"/>` +
+  `<rect x="10" y="6" width="8" height="8" rx="2" fill="#8ED6F7"/>`;
+}
+
+/* ===== Treasure Box keepsakes. icon() is drawn around 0,0 within about 38 units ===== */
+const TREASURES = [
+ { key: 'house:stars', label: 'HOUSE', bg: '#CDEBFA', icon: miniHouseSvg, showCount: true }
+];
+const HUB_LINES = {
+ star_house: 'Hooray! Little House wish stars!'
+};
+
+/* Little House keeps its own save; read its stars and presents into the Treasure Box */
+function treasuresFromSave(d){
+ const count = d.stars | 0;
+ const won = Array.isArray(d.won) ? d.won.filter(x => typeof x === 'string') : [];
+ return count > 0 || won.length > 0 ? { 'house:stars': { count, won } } : {};
+}
+
+/* ===== Jokes & cheers for this game (voice clips: rw:<id>_q, rw:<id>_a, rw:<id>) ===== */
+const REWARDS = {
+ theme: 'house',
+ jokes: [
+  { id: 'j_house_1', char: 'bear',
+   setup: 'Why did the teddy bear say no to dessert?',
+   punchline: 'Because it was already stuffed!' },
+  { id: 'j_house_2', char: 'frog',
+   setup: 'What kind of key opens a banana?',
+   punchline: 'A monkey!' }
+ ],
+ cheers: [
+  { id: 'c_house_1', char: 'frog',
+   text: 'Your imagination brings Little House to life! Inventing stories grows a creative brain!' }
+ ]
+};
+
 Playroom.register({
  id: 'little-house',
  title: 'Little House',
@@ -40,6 +80,10 @@ Playroom.register({
  ageMin: 2,
  iconSvg: ICON,
  lines: {},
+ hubLines: HUB_LINES,
+ save: { key: 'lh-state', prefix: 'house:', treasures: treasuresFromSave },
+ treasures: TREASURES,
+ rewards: REWARDS,
  mount,
  unmount(){}
 });

@@ -1,6 +1,6 @@
 # Little Playroom
 
-A cozy, ad-free collection of mini-games for young kids (ages 2–5) — no accounts, no external links, no fail states, no countdown timers, tap works alongside drag, and full offline play.
+A cozy, ad-free collection of mini-games for young kids (ages 2–7) — no accounts, no external links, no fail states, no countdown timers, tap works alongside drag, and full offline play.
 
 ## Play Online
 
@@ -86,6 +86,7 @@ Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`, `bh-state-v1`, `nt-sta
 │   ├── rewards.js                # Themed giggle jokes, growth-mindset cheers & star cards
 │   └── core.js                   # Playroom engine, registry, layout, drag/tap & hint hand
 └── games/
+    ├── list.js                   # The game shelf: the one shared file to edit for a new game
     ├── little-kitchen/game.js    # Little Kitchen (pizza, pancakes, cupcake)
     ├── pet-care/game.js          # Pet Care (wash, rinse, dry, brush, bandage, treat)
     ├── dress-up/game.js          # Dress-Up (classic, Space & Ocean hats/outfits, photo)
@@ -100,7 +101,7 @@ Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`, `bh-state-v1`, `nt-sta
 
 ## Adding a New Game
 
-Each game lives in its own folder at `games/<id>/game.js` and calls `Playroom.register(...)`. See [ADDING_GAMES.md](ADDING_GAMES.md) for the full API, `Playroom.progress` Treasure Box helpers, and multi-file plain-`<script>` conventions.
+Each game lives in its own folder at `games/<id>/game.js` and calls `Playroom.register(...)`, plus one line in `games/list.js`. See [ADDING_GAMES.md](ADDING_GAMES.md) for the full API, `Playroom.progress` Treasure Box helpers, and multi-file plain-`<script>` conventions.
 
 ## Running Locally
 

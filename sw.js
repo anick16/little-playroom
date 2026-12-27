@@ -1,5 +1,6 @@
 // Network first with 1.5s timeout so updates show up without stalling offline/weak Wi-Fi.
-const C = 'little-playroom-24';
+importScripts('games/list.js'); // the same game list index.html uses
+const C = 'little-playroom-25';
 const AUDIO_CACHE = 'little-playroom-audio-v2';
 const NETWORK_TIMEOUT_MS = 1500;
 const ASSETS = [
@@ -15,36 +16,23 @@ const ASSETS = [
  'shared/rewards.js',
  'shared/core.js',
  'dashboard.js',
- 'games/little-kitchen/game.js',
- 'games/pet-care/game.js',
- 'games/dress-up/game.js',
- 'games/little-house/game.js',
- 'games/little-house/',
- 'games/little-house/index.html',
- 'games/little-house/icon.png',
- 'games/little-house/manifest.webmanifest',
- 'games/space-explorer/data.js',
- 'games/space-explorer/art.js',
- 'games/space-explorer/game.js',
- 'games/ocean-dive/data.js',
- 'games/ocean-dive/art.js',
- 'games/ocean-dive/game.js',
- 'games/bunny-hop/data.js',
- 'games/bunny-hop/art.js',
- 'games/bunny-hop/game.js',
- 'games/number-train/game.js',
- 'games/lily-pad-hop/game.js',
- 'games/playroom-clock/game.js'
+ 'games/list.js'
 ];
 function fetchWithTimeout(request, ms){
  if(typeof AbortController === 'undefined') return fetch(request);
  const ctrl = new AbortController();
  const timer = setTimeout(() => ctrl.abort(), ms);
- return fetch(request, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
+ const opts = { signal: ctrl.signal };
+ if(request.mode !== 'navigate') opts.cache = 'no-cache'; // ask the server if it changed, never reuse an old copy blindly
+ return fetch(request, opts).finally(() => clearTimeout(timer));
 }
 self.addEventListener('install', e => {
  self.skipWaiting();
- e.waitUntil(caches.open(C).then(c => c.addAll(ASSETS)));
+ // All or nothing: if a download fails, the old saved copy stays until next time
+ e.waitUntil(caches.open(C).then(c => c.addAll(
+  // 'reload' skips the browser's own cache, so old and new files never get mixed
+  ASSETS.concat(self.Playroom.gameFiles()).map(f => new Request(f, { cache: 'reload' }))
+ )));
 });
 self.addEventListener('activate', e => {
  e.waitUntil(

@@ -3,112 +3,11 @@
 
 const Playroom = window.Playroom = window.Playroom || {};
 
-/* ===== Themed Kid-Friendly Giggle Jokes (ages 4–7, gender-neutral) ===== */
-const JOKES = [
- // Playroom Clock
- { id: 'j_clock_1', theme: 'clock', char: 'bear',
-   setup: 'Why did the kid throw a clock out the window?',
-   punchline: 'To see time fly!' },
- { id: 'j_clock_2', theme: 'clock', char: 'bunny',
-   setup: 'Why is a clock never hungry at lunch?',
-   punchline: 'Because it always goes back for seconds!' },
-
- // Number Train
- { id: 'j_train_1', theme: 'train', char: 'bear',
-   setup: 'What do you call a train carrying bubblegum?',
-   punchline: 'A chew-chew train!' },
- { id: 'j_train_2', theme: 'train', char: 'frog',
-   setup: 'Why was six afraid of seven?',
-   punchline: 'Because seven, eight, nine!' },
-
- // Lily-Pad Hop
- { id: 'j_pond_1', theme: 'pond', char: 'frog',
-   setup: 'What is a frog\u2019s favorite kind of year?',
-   punchline: 'A leap year!' },
- { id: 'j_pond_2', theme: 'pond', char: 'frog',
-   setup: 'What happens when a frog\u2019s car breaks down?',
-   punchline: 'It gets toad away!' },
-
- // Space Explorer
- { id: 'j_space_1', theme: 'space', char: 'bunny',
-   setup: 'How do you throw a party in outer space?',
-   punchline: 'You planet!' },
- { id: 'j_space_2', theme: 'space', char: 'bear',
-   setup: 'Why did the cow fly up to outer space?',
-   punchline: 'To visit the Milky Way!' },
-
- // Ocean Dive
- { id: 'j_ocean_1', theme: 'ocean', char: 'frog',
-   setup: 'What do you call a fish wearing a shiny bowtie?',
-   punchline: 'So-fish-ticated!' },
- { id: 'j_ocean_2', theme: 'ocean', char: 'bunny',
-   setup: 'Why are fish so clever?',
-   punchline: 'Because they always swim in schools!' },
-
- // Little Kitchen
- { id: 'j_kitchen_1', theme: 'kitchen', char: 'bear',
-   setup: 'Why did the cookie go to the doctor?',
-   punchline: 'Because it was feeling crummy!' },
- { id: 'j_kitchen_2', theme: 'kitchen', char: 'bunny',
-   setup: 'Why did the banana put on sunscreen?',
-   punchline: 'So it would not peel!' },
-
- // Pet Care
- { id: 'j_pet_1', theme: 'pet', char: 'bear',
-   setup: 'What do you call a puppy that does magic tricks?',
-   punchline: 'A labra-cadabra-dor!' },
- { id: 'j_pet_2', theme: 'pet', char: 'bear',
-   setup: 'Why did Bear wash those muddy paws ten times?',
-   punchline: 'To be beary clean!' },
-
- // Dress-Up
- { id: 'j_dress_1', theme: 'dress', char: 'bunny',
-   setup: 'What did the hat say to the scarf?',
-   punchline: 'You hang around, I will go on ahead!' },
- { id: 'j_dress_2', theme: 'dress', char: 'frog',
-   setup: 'Why did Frog wear sunglasses inside the playroom?',
-   punchline: 'Because the future was looking super bright!' },
-
- // Bunny Hop
- { id: 'j_bunny_1', theme: 'bunny', char: 'bunny',
-   setup: 'How do you know carrots are good for your eyes?',
-   punchline: 'You never see a bunny wearing glasses!' },
- { id: 'j_bunny_2', theme: 'bunny', char: 'bunny',
-   setup: 'What is a bunny\u2019s favorite kind of music?',
-   punchline: 'Hip-hop!' },
-
- // Little House
- { id: 'j_house_1', theme: 'house', char: 'bear',
-   setup: 'Why did the teddy bear say no to dessert?',
-   punchline: 'Because it was already stuffed!' },
- { id: 'j_house_2', theme: 'house', char: 'frog',
-   setup: 'What kind of key opens a banana?',
-   punchline: 'A monkey!' }
-];
-
-/* ===== Growth-Mindset Appreciations (effort, patience, curiosity, kindness) ===== */
+/* ===== Jokes & cheers =====
+   Each game brings its own through `rewards` in Playroom.register().
+   Only the growth-mindset cheers that suit every game live here. */
+const JOKES = [];
 const CHEERS = [
- { id: 'c_clock_1', theme: 'clock', char: 'bear',
-   text: 'You checked the red hour hand and blue minute hand like a real time detective!' },
- { id: 'c_train_1', theme: 'train', char: 'bear',
-   text: 'You put those numbers together with patience and focus! Bear gives you a giant high five!' },
- { id: 'c_pond_1', theme: 'pond', char: 'frog',
-   text: 'Big hops, backward hops, and skip hops! Your brain is getting stronger with every single jump!' },
- { id: 'c_space_1', theme: 'space', char: 'bunny',
-   text: 'What a curious space explorer! Asking questions and exploring new worlds makes your mind shine!' },
- { id: 'c_ocean_1', theme: 'ocean', char: 'frog',
-   text: 'Look how carefully you spotted sea friends deep in the ocean! Awesome explorer eyes!' },
- { id: 'c_kitchen_1', theme: 'kitchen', char: 'bear',
-   text: 'You counted and cooked with so much care! Bear, Bunny, and Frog love your kitchen teamwork!' },
- { id: 'c_pet_1', theme: 'pet', char: 'bunny',
-   text: 'You were so gentle and patient helping your muddy friend! Kindness is a real superpower!' },
- { id: 'c_dress_1', theme: 'dress', char: 'bunny',
-   text: 'What creative style! Trying out new colors and ideas is how great artists grow!' },
- { id: 'c_bunny_1', theme: 'bunny', char: 'bunny',
-   text: 'You kept hopping and never gave up! Practice made every single jump even smoother!' },
- { id: 'c_house_1', theme: 'house', char: 'frog',
-   text: 'Your imagination brings Little House to life! Inventing stories grows a creative brain!' },
- // Universal growth-mindset cheers mixed into every theme
  { id: 'c_any_1', theme: 'any', char: 'bear',
    text: 'You stuck with it and finished every step! Trying hard helps your brain grow stronger!' },
  { id: 'c_any_2', theme: 'any', char: 'bunny',
@@ -118,6 +17,18 @@ const CHEERS = [
  { id: 'c_any_4', theme: 'any', char: 'bear',
    text: 'Whoa, look how focused you were! Every time you practice, tricky things get easier!' }
 ];
+
+function add(rewards){
+ if(!rewards || !rewards.theme) return;
+ const put = (list, items) => (items || []).forEach(it => {
+  const item = Object.assign({ char: 'bear' }, it, { theme: rewards.theme });
+  const at = list.findIndex(x => x.id === item.id);
+  if(at >= 0) list[at] = item;
+  else list.push(item);
+ });
+ put(JOKES, rewards.jokes);
+ put(CHEERS, rewards.cheers);
+}
 
 const usedIds = {};
 const lastKindByTheme = {};
@@ -160,7 +71,7 @@ function pickFromPool(pool, poolKey){
 
 function pick(theme, opts){
  opts = opts || {};
- const t = theme || 'clock';
+ const t = theme || 'any';
  const pref = opts.forceKind || getRewardMode();
  let kind;
  if(pref === 'joke' || pref === 'jokes'){
@@ -172,6 +83,7 @@ function pick(theme, opts){
   const prev = lastKindByTheme[t];
   kind = prev === 'joke' ? 'cheer' : 'joke';
  }
+ if(kind === 'joke' && !JOKES.length) kind = 'cheer';
  lastKindByTheme[t] = kind;
 
  if(kind === 'joke'){
@@ -317,7 +229,7 @@ function renderStarCard(ctx, opts){
  const v = Playroom.view;
  const wide = v.W >= 820;
  const accent = opts.accent || '#FFCF33';
- const theme = opts.theme || 'clock';
+ const theme = opts.theme || 'any';
  const primaryLabel = opts.primaryLabel || 'PLAY AGAIN!';
 
  let currentItem = opts.item || pick(theme);
@@ -504,6 +416,7 @@ function renderToastSvg(opts){
 }
 
 Playroom.rewards = {
+ add,
  JOKES,
  CHEERS,
  pick,

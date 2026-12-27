@@ -583,6 +583,35 @@ function unmount(){
  activeHintReset = null;
 }
 
+/* ===== Treasure Box keepsakes. icon() is drawn around 0,0 within about 38 units ===== */
+const TREASURES = ['bear', 'bunny', 'frog'].map(id => ({
+ key: 'pet:' + id,
+ label: id.toUpperCase(),
+ bg: '#D9F2EC',
+ icon: () => `<g transform="translate(0 23.5) scale(.34)">${Playroom.characters[id].render(false)}</g>`,
+ corner: { type: 'heart', size: 11 }
+}));
+const HUB_LINES = {
+ star_pet: 'All clean! A happy pet heart!'
+};
+
+/* ===== Jokes & cheers for this game (voice clips: rw:<id>_q, rw:<id>_a, rw:<id>) ===== */
+const REWARDS = {
+ theme: 'pet',
+ jokes: [
+  { id: 'j_pet_1', char: 'bear',
+   setup: 'What do you call a puppy that does magic tricks?',
+   punchline: 'A labra-cadabra-dor!' },
+  { id: 'j_pet_2', char: 'bear',
+   setup: 'Why did Bear wash those muddy paws ten times?',
+   punchline: 'To be beary clean!' }
+ ],
+ cheers: [
+  { id: 'c_pet_1', char: 'bunny',
+   text: 'You were so gentle and patient helping your muddy friend! Kindness is a real superpower!' }
+ ]
+};
+
 Playroom.register({
  id: 'pet-care',
  title: 'Pet Care',
@@ -595,6 +624,10 @@ Playroom.register({
  ageMin: 2,
  iconSvg: CARD_ICON_SVG,
  lines: LINES,
+ hubLines: HUB_LINES,
+ save: { prefix: 'pet:' },
+ treasures: TREASURES,
+ rewards: REWARDS,
  mount,
  unmount
 });

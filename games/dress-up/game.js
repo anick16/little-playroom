@@ -708,6 +708,35 @@ function unmount(){
 /* Shared hats map so Space Explorer & Ocean Dive can render chosen hats in portholes */
 Playroom.dressUpArt = { hats: HATS };
 
+/* ===== Treasure Box keepsakes. icon() is drawn around 0,0 within about 38 units ===== */
+const TREASURES = ['bear', 'bunny', 'frog'].map(id => ({
+ key: 'dress:' + id,
+ label: id.toUpperCase(),
+ bg: '#F2E0FA',
+ icon: () => `<g transform="translate(0 23.5) scale(.34)">${Playroom.characters[id].render(false)}</g>`,
+ corner: { size: 12 }
+}));
+const HUB_LINES = {
+ star_dress: 'Fabulous! A dress-up star!'
+};
+
+/* ===== Jokes & cheers for this game (voice clips: rw:<id>_q, rw:<id>_a, rw:<id>) ===== */
+const REWARDS = {
+ theme: 'dress',
+ jokes: [
+  { id: 'j_dress_1', char: 'bunny',
+   setup: 'What did the hat say to the scarf?',
+   punchline: 'You hang around, I will go on ahead!' },
+  { id: 'j_dress_2', char: 'frog',
+   setup: 'Why did Frog wear sunglasses inside the playroom?',
+   punchline: 'Because the future was looking super bright!' }
+ ],
+ cheers: [
+  { id: 'c_dress_1', char: 'bunny',
+   text: 'What creative style! Trying out new colors and ideas is how great artists grow!' }
+ ]
+};
+
 Playroom.register({
  id: 'dress-up',
  title: 'Dress-Up',
@@ -720,6 +749,10 @@ Playroom.register({
  ageMin: 2,
  iconSvg: CARD_ICON_SVG,
  lines: LINES,
+ hubLines: HUB_LINES,
+ save: { prefix: 'dress:' },
+ treasures: TREASURES,
+ rewards: REWARDS,
  mount,
  unmount
 });

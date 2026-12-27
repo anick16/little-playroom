@@ -977,6 +977,39 @@ function unmount(){
  // core.resetStage clears all layers & epoch timers
 }
 
+function miniLilySvg(){
+ return `<ellipse cy="12" rx="28" ry="11" fill="#3FB35E" stroke="#24733B" stroke-width="2.5"/>` +
+  `<ellipse cx="-12" cy="-14" rx="14" ry="5" fill="#E6FAFF" stroke="#7ACCE6" stroke-width="1.5" transform="rotate(-18 -12 -14)"/>` +
+  `<ellipse cx="12" cy="-14" rx="14" ry="5" fill="#E6FAFF" stroke="#7ACCE6" stroke-width="1.5" transform="rotate(18 12 -14)"/>` +
+  `<rect x="-3" y="-20" width="6" height="24" rx="3" fill="#FFCF33" stroke="#C98A00" stroke-width="2"/>` +
+  `<circle cy="-22" r="5.5" fill="#FFCF33" stroke="#C98A00" stroke-width="2"/>`;
+}
+
+/* ===== Treasure Box keepsakes. icon() is drawn around 0,0 within about 38 units ===== */
+const TREASURES = [
+ { key: 'lilyhop:dragonfly', label: 'POND STAR', bg: '#D8F5E0', icon: miniLilySvg, showCount: true }
+];
+const HUB_LINES = {
+ star_frog: 'Ribbit! You earned a golden pond star!'
+};
+
+/* ===== Jokes & cheers for this game (voice clips: rw:<id>_q, rw:<id>_a, rw:<id>) ===== */
+const REWARDS = {
+ theme: 'pond',
+ jokes: [
+  { id: 'j_pond_1', char: 'frog',
+   setup: 'What is a frog\u2019s favorite kind of year?',
+   punchline: 'A leap year!' },
+  { id: 'j_pond_2', char: 'frog',
+   setup: 'What happens when a frog\u2019s car breaks down?',
+   punchline: 'It gets toad away!' }
+ ],
+ cheers: [
+  { id: 'c_pond_1', char: 'frog',
+   text: 'Big hops, backward hops, and skip hops! Your brain is getting stronger with every single jump!' }
+ ]
+};
+
 Playroom.register({
  id: 'lily-pad-hop',
  title: 'Lily-Pad Hop',
@@ -989,6 +1022,14 @@ Playroom.register({
  ageMin: 5,
  iconSvg: ICON,
  lines: LINES,
+ hubLines: HUB_LINES,
+ save: {
+  key: STORE_KEY,
+  prefix: 'lilyhop:',
+  treasures: d => (d.stars | 0) > 0 ? { 'lilyhop:dragonfly': { count: d.stars | 0 } } : {}
+ },
+ treasures: TREASURES,
+ rewards: REWARDS,
  mount,
  unmount
 });

@@ -59,28 +59,23 @@
 <script src="audio/en/pack.js"></script>
 <script src="shared/audio.js"></script>
 <script src="shared/rewards.js"></script>
+<script src="games/list.js"></script>
 <script src="shared/core.js"></script>
 <script src="dashboard.js"></script>
-<script src="games/little-kitchen/game.js"></script>
-<script src="games/pet-care/game.js"></script>
-<script src="games/dress-up/game.js"></script>
-<script src="games/little-house/game.js"></script>
-<script src="games/space-explorer/data.js"></script>
-<script src="games/space-explorer/art.js"></script>
-<script src="games/space-explorer/game.js"></script>
-<script src="games/ocean-dive/data.js"></script>
-<script src="games/ocean-dive/art.js"></script>
-<script src="games/ocean-dive/game.js"></script>
-<script src="games/bunny-hop/data.js"></script>
-<script src="games/bunny-hop/art.js"></script>
-<script src="games/bunny-hop/game.js"></script>
-<script src="games/number-train/game.js"></script>
-<script src="games/lily-pad-hop/game.js"></script>
-<script src="games/playroom-clock/game.js"></script>
 <script>
- Playroom.boot();
+ if(Playroom.start && Playroom.progress.registerSave && Playroom.rewards.add){
+  Playroom.start(); // loads every game in games/list.js, then opens the shelf
+  try{ sessionStorage.removeItem('lp-refresh'); }catch(e){}
+ }else{
+  // The browser kept old copies of some files after an update: fetch fresh ones and reload, once
+  const files = [...document.querySelectorAll('script[src]')].map(s => s.src).concat(Playroom.gameScripts ? Playroom.gameScripts() : []);
+  let tried = true;
+  try{ tried = !!sessionStorage.getItem('lp-refresh'); sessionStorage.setItem('lp-refresh', '1'); }catch(e){}
+  if(!tried) Promise.all(files.map(f => fetch(f, { cache: 'reload' }).catch(() => {}))).then(() => location.reload()).catch(() => { if(Playroom.boot) Playroom.boot(); });
+  else if(Playroom.boot) Playroom.boot();
+ }
  if('serviceWorker' in navigator && isSecureContext){
-  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(()=>{});
  }
 </script>
 </body>

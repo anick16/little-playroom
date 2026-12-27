@@ -2472,6 +2472,83 @@ function unmount(){
  sound = null;
 }
 
+/* ===== Treasure Box: Ocean Dive has a page of its own ===== */
+const TREASURES = [
+ { id: 'clownfish', key: 'ocean:clownfish', label: 'CLOWNFISH' },
+ { id: 'seahorse', key: 'ocean:seahorse', label: 'SEAHORSE' },
+ { id: 'turtle', key: 'ocean:turtle', label: 'SEA TURTLE' },
+ { id: 'dolphin', key: 'ocean:dolphin', label: 'DOLPHIN' },
+ { id: 'jellyfish', key: 'ocean:jellyfish', label: 'JELLYFISH' },
+ { id: 'whale', key: 'ocean:whale', label: 'BLUE WHALE', isPhoto: true },
+ { id: 'octopus', key: 'ocean:octopus', label: 'OCTOPUS' },
+ { id: 'squid', key: 'ocean:squid', label: 'SQUID' },
+ { id: 'manta', key: 'ocean:manta', label: 'MANTA RAY' },
+ { id: 'anglerfish', key: 'ocean:anglerfish', label: 'ANGLERFISH' },
+ { id: 'glowfish', key: 'ocean:glowfish', label: 'LANTERNFISH' },
+ { id: 'dumbo', key: 'ocean:dumbo', label: 'DUMBO OCTO' },
+ { id: 'golden_seahorse', key: 'ocean:golden_seahorse', label: 'GOLD HORSE', rare: true },
+ { id: 'bottle', key: 'ocean:bottle', label: 'BOTTLE', rare: true }
+].map(t => Object.assign(t, {
+ art({ r, unlocked, meta }){
+  const art = Playroom.oceanArt;
+  if(t.isPhoto || (meta && meta.photo)){
+   const raw = `<g transform="rotate(-4)">${art.photoCardSvg(t.id, (r / 56) * 0.92, false)}</g>`;
+   return unlocked ? raw : `<g filter="url(#odSil)" opacity=".65">${raw}</g>`;
+  }
+  const raw = `<g transform="scale(${(r / 44).toFixed(2)})">${art.creatureSvg(t.id, { glow: unlocked })}</g>`;
+  return unlocked ? raw : `<g filter="url(#odSil)">${raw}</g>`;
+ },
+ onTap(item, ui){
+  Playroom.audio.snd.splash();
+  const kidKey = 'kid:ocean:' + item.id;
+  if(Playroom.audio.hasClip(kidKey)){
+   ui.clearToast();
+   Playroom.audio.playClip(kidKey, true);
+  }else{
+   ui.showReward();
+  }
+ }
+}));
+
+const TREASURE_TAB = {
+ id: 'ocean',
+ label: 'OCEAN',
+ color: '#1E9AD6',
+ bg: '#D6F5FF',
+ slotFill: '#D6F5FF',
+ slotStroke: '#2898D6',
+ cols: [5, 4], // wide, tall
+ locked: 'hub:locked_ocean',
+ icon: () => `<g transform="scale(.48)">${Playroom.oceanArt.creatureSvg('octopus', { glow: false })}</g>`
+};
+const HUB_LINES = {
+ locked_ocean: 'Dive in Ocean Dive to meet this sea friend!'
+};
+
+function treasuresFromSave(d){
+ const out = {};
+ const found = (d.discovered && typeof d.discovered === 'object') ? d.discovered : {};
+ for(const cid of Object.keys(found)) if(found[cid]) out['ocean:' + cid] = null;
+ return out;
+}
+
+/* ===== Jokes & cheers for this game (voice clips: rw:<id>_q, rw:<id>_a, rw:<id>) ===== */
+const REWARDS = {
+ theme: 'ocean',
+ jokes: [
+  { id: 'j_ocean_1', char: 'frog',
+   setup: 'What do you call a fish wearing a shiny bowtie?',
+   punchline: 'So-fish-ticated!' },
+  { id: 'j_ocean_2', char: 'bunny',
+   setup: 'Why are fish so clever?',
+   punchline: 'Because they always swim in schools!' }
+ ],
+ cheers: [
+  { id: 'c_ocean_1', char: 'frog',
+   text: 'Look how carefully you spotted sea friends deep in the ocean! Awesome explorer eyes!' }
+ ]
+};
+
 Playroom.register({
  id: 'ocean-dive',
  title: 'Ocean Dive',
@@ -2484,6 +2561,12 @@ Playroom.register({
  ageMin: 4,
  iconSvg: CARD_ICON_SVG,
  lines: LINES,
+ hubLines: HUB_LINES,
+ save: { key: 'od-state-v1', prefix: 'ocean:', treasures: treasuresFromSave },
+ treasures: TREASURES,
+ treasureTab: TREASURE_TAB,
+ sharedDefs: () => Playroom.oceanArt.defs || '',
+ rewards: REWARDS,
  mount,
  unmount
 });

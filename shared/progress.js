@@ -5,28 +5,9 @@ const Playroom = window.Playroom = window.Playroom || {};
 
 const STORAGE_KEY = 'lp-progress-v1';
 
-const DEFAULT_CUSTOM_PLANET = {
- color: 'grape',
- pattern: 'spots',
- ring: 'rainbow',
- aliens: [
-  { type: 'blob', x: -34, y: -22 },
-  { type: 'antenna', x: 38, y: -62 }
- ]
-};
-
-const GAME_RESET_MAP = {
- 'space-explorer': { storageKey: 'se-state-v1', prefix: 'space:' },
- 'ocean-dive': { storageKey: 'od-state-v1', prefix: 'ocean:' },
- 'bunny-hop': { storageKey: 'bh-state-v1', prefix: 'bunnyhop:' },
- 'number-train': { storageKey: 'nt-state-v1', prefix: 'numtrain:' },
- 'lily-pad-hop': { storageKey: 'lph-state-v1', prefix: 'lilyhop:' },
- 'playroom-clock': { storageKey: 'pc-state-v1', prefix: 'clock:' },
- 'little-kitchen': { storageKey: null, prefix: 'kitchen:' },
- 'dress-up': { storageKey: null, prefix: 'dress:' },
- 'pet-care': { storageKey: null, prefix: 'pet:' },
- 'little-house': { storageKey: 'lh-state', prefix: 'house:' }
-};
+/* Filled by Playroom.register() from each game's `save`:
+   { key: its own localStorage key (optional), prefix: 'clock:', treasures(data) => ({ 'clock:star': { count } }) } */
+const saves = {};
 
 const MATH_LEVELS = ['starter', 'explorer', 'challenge'];
 const AGE_FILTERS = ['all', '2-4', '4-6', '5-7'];
@@ -154,23 +135,6 @@ function notify(){
  });
 }
 
-function customDiffersFromDefault(c){
- if(!c || typeof c !== 'object') return false;
- if(c.color !== DEFAULT_CUSTOM_PLANET.color) return true;
- if(c.pattern !== DEFAULT_CUSTOM_PLANET.pattern) return true;
- if(c.ring !== DEFAULT_CUSTOM_PLANET.ring) return true;
- if(!Array.isArray(c.aliens)) return false;
- if(c.aliens.length !== DEFAULT_CUSTOM_PLANET.aliens.length) return true;
- for(let i = 0; i < c.aliens.length; i++){
-  const a = c.aliens[i];
-  const d = DEFAULT_CUSTOM_PLANET.aliens[i];
-  if(!a || a.type !== d.type || Math.round(a.x) !== d.x || Math.round(a.y) !== d.y){
-   return true;
-  }
- }
- return false;
-}
-
 function unlockInternal(key, meta){
  if(!key) return false;
  const prev = state.treasures[key];
@@ -196,94 +160,34 @@ function unlockInternal(key, meta){
  return { changed: false, isNew: false };
 }
 
+function registerSave(gameId, save){
+ saves[gameId] = Object.assign({ key: null, prefix: gameId + ':', treasures: null }, save);
+}
+
+/* Bring treasures won in each game's own save into the shared Treasure Box */
 function syncFromSaves(){
  let changed = false;
-
- /* 1. Space Explorer (se-state-v1) */
- const se = readJson('se-state-v1');
- if(se && typeof se === 'object'){
-  if(se.stickers && typeof se.stickers === 'object'){
-   for(const pid of Object.keys(se.stickers)){
-    if(se.stickers[pid]){
-     const r = unlockInternal('space:' + pid);
-     if(r && r.changed) changed = true;
-    }
-   }
-  }
-  if(se.customEdited || customDiffersFromDefault(se.custom)){
-   const r = unlockInternal('space:custom');
-   if(r && r.changed) changed = true;
-  }
- }
-
- /* 2. Ocean Dive (od-state-v1) */
- const od = readJson('od-state-v1');
- if(od && typeof od === 'object' && od.discovered && typeof od.discovered === 'object'){
-  for(const cid of Object.keys(od.discovered)){
-   if(od.discovered[cid]){
-    const r = unlockInternal('ocean:' + cid);
+ for(const gameId of Object.keys(saves)){
+  const save = saves[gameId];
+  if(!save.key || !save.treasures) continue;
+  const data = readJson(save.key);
+  if(!data || typeof data !== 'object') continue;
+  try{
+   const won = save.treasures(data) || {};
+   for(const key of Object.keys(won)){
+    const r = unlockInternal(key, won[key]);
     if(r && r.changed) changed = true;
    }
+  }catch(e){
+   console.warn('Could not read the save for ' + gameId, e); // one bad save must not hide the others
   }
  }
-
- /* 3. Little House (lh-state) */
- const lh = readJson('lh-state');
- if(lh && typeof lh === 'object'){
-  const count = lh.stars | 0;
-  const won = Array.isArray(lh.won) ? lh.won.filter(x => typeof x === 'string') : [];
-  if(count > 0 || won.length > 0){
-   const r = unlockInternal('house:stars', { count, won });
-   if(r && r.changed) changed = true;
-  }
- }
-
- /* 4. Bunny Hop Adventure (bh-state-v1) */
- const bh = readJson('bh-state-v1');
- if(bh && typeof bh === 'object'){
-  const comp = (bh.completed && typeof bh.completed === 'object') ? bh.completed : {};
-  const parties = (bh.parties && typeof bh.parties === 'object') ? bh.parties : {};
-  const worldMap = { meadow: ['m1', 'm2', 'm3'], beach: ['b1', 'b2', 'b3'], snow: ['s1', 's2', 's3'] };
-  for(const wId of Object.keys(worldMap)){
-   const count = worldMap[wId].filter(lid => !!comp[lid]).length;
-   const party = !!parties[wId];
-   if(count > 0 || party){
-    const r = unlockInternal('bunnyhop:' + wId, { count, party });
-    if(r && r.changed) changed = true;
-   }
-  }
- }
-
- /* 5. Number Train (nt-state-v1) */
- const nt = readJson('nt-state-v1');
- if(nt && typeof nt === 'object' && (nt.tickets | 0) > 0){
-  const r = unlockInternal('numtrain:golden', { count: nt.tickets | 0 });
-  if(r && r.changed) changed = true;
- }
-
- /* 6. Lily-Pad Hop (lph-state-v1) */
- const lph = readJson('lph-state-v1');
- if(lph && typeof lph === 'object' && (lph.stars | 0) > 0){
-  const r = unlockInternal('lilyhop:dragonfly', { count: lph.stars | 0 });
-  if(r && r.changed) changed = true;
- }
-
- /* 7. Playroom Clock (pc-state-v1) */
- const pc = readJson('pc-state-v1');
- if(pc && typeof pc === 'object' && (pc.stars | 0) > 0){
-  const r = unlockInternal('clock:star', { count: pc.stars | 0 });
-  if(r && r.changed) changed = true;
- }
-
  if(changed){
   saveState();
   notify();
  }
  return changed;
 }
-
-/* Initial migration on boot */
-syncFromSaves();
 
 Playroom.progress = {
  STORAGE_KEY,
@@ -345,13 +249,14 @@ Playroom.progress = {
   if(!prefix) return keys.length;
   return keys.filter(k => k.indexOf(prefix) === 0).length;
  },
+ registerSave,
  syncFromSaves,
  resetGame(gameId){
-  const spec = GAME_RESET_MAP[gameId];
-  if(spec && spec.storageKey){
-   try{ localStorage.removeItem(spec.storageKey); }catch(e){}
+  const save = saves[gameId];
+  if(save && save.key){
+   try{ localStorage.removeItem(save.key); }catch(e){}
   }
-  const prefix = spec ? spec.prefix : (gameId + ':');
+  const prefix = save ? save.prefix : (gameId + ':');
   for(const k of Object.keys(state.treasures)){
    if(k.indexOf(prefix) === 0) delete state.treasures[k];
   }

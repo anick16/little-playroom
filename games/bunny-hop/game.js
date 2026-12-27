@@ -1709,6 +1709,54 @@ function unmount(){
  sound = null;
 }
 
+/* ===== Treasure Box keepsakes. icon() is drawn around 0,0 within about 38 units ===== */
+const worldTreasure = (id, tint, bg) => ({
+ key: 'bunnyhop:' + id,
+ label: id.toUpperCase(),
+ bg,
+ icon: () => Playroom.bunnyHopArt.invitationSvg(1),
+ iconScale: .85,
+ corner: { size: 11, fill: tint, stroke: '' }
+});
+const TREASURES = [
+ worldTreasure('meadow', '#5CC95B', '#D8F5D0'),
+ worldTreasure('beach', '#FF9A3C', '#FFEBB8'),
+ worldTreasure('snow', '#58B6F0', '#D6F0FF')
+];
+const HUB_LINES = {
+ star_bunny: 'Hooray! You found Bear\u2019s party invitations!'
+};
+
+function treasuresFromSave(d){
+ const comp = (d.completed && typeof d.completed === 'object') ? d.completed : {};
+ const parties = (d.parties && typeof d.parties === 'object') ? d.parties : {};
+ const worldMap = { meadow: ['m1', 'm2', 'm3'], beach: ['b1', 'b2', 'b3'], snow: ['s1', 's2', 's3'] };
+ const out = {};
+ for(const wId of Object.keys(worldMap)){
+  const count = worldMap[wId].filter(lid => !!comp[lid]).length;
+  const party = !!parties[wId];
+  if(count > 0 || party) out['bunnyhop:' + wId] = { count, party };
+ }
+ return out;
+}
+
+/* ===== Jokes & cheers for this game (voice clips: rw:<id>_q, rw:<id>_a, rw:<id>) ===== */
+const REWARDS = {
+ theme: 'bunny',
+ jokes: [
+  { id: 'j_bunny_1', char: 'bunny',
+   setup: 'How do you know carrots are good for your eyes?',
+   punchline: 'You never see a bunny wearing glasses!' },
+  { id: 'j_bunny_2', char: 'bunny',
+   setup: 'What is a bunny\u2019s favorite kind of music?',
+   punchline: 'Hip-hop!' }
+ ],
+ cheers: [
+  { id: 'c_bunny_1', char: 'bunny',
+   text: 'You kept hopping and never gave up! Practice made every single jump even smoother!' }
+ ]
+};
+
 Playroom.register({
  id: 'bunny-hop',
  title: 'Bunny Hop',
@@ -1721,6 +1769,10 @@ Playroom.register({
  ageMin: 4,
  iconSvg: CARD_ICON_SVG,
  lines: LINES,
+ hubLines: HUB_LINES,
+ save: { key: 'bh-state-v1', prefix: 'bunnyhop:', treasures: treasuresFromSave },
+ treasures: TREASURES,
+ rewards: REWARDS,
  mount,
  unmount
 });

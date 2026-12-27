@@ -1003,6 +1003,41 @@ function unmount(){
  // core.resetStage clears all layers & epoch timers
 }
 
+function miniClockSvg(){
+ return `<path d="M-22 -24A10 10 0 0 1 -6 -30Z" fill="#FFCF33" stroke="#C98A00" stroke-width="2" stroke-linejoin="round"/>` +
+  `<path d="M22 -24A10 10 0 0 0 6 -30Z" fill="#FFCF33" stroke="#C98A00" stroke-width="2" stroke-linejoin="round"/>` +
+  `<circle r="26" fill="#F29B2E" stroke="#B86214" stroke-width="2.5"/>` +
+  `<circle r="20" fill="#FFFDF5" stroke="#FFE3A8" stroke-width="1.5"/>` +
+  `<line x1="0" y1="2" x2="0" y2="-13" stroke="#2D7DD2" stroke-width="3.5" stroke-linecap="round"/>` +
+  `<line x1="-2" y1="0" x2="11" y2="0" stroke="#E5432D" stroke-width="4.5" stroke-linecap="round"/>` +
+  `<circle r="3.5" fill="#FFCF33" stroke="#34508F" stroke-width="1.5"/>`;
+}
+
+/* ===== Treasure Box keepsakes. icon() is drawn around 0,0 within about 38 units ===== */
+const TREASURES = [
+ { key: 'clock:star', label: 'CLOCK STAR', bg: '#FFE8C7', icon: miniClockSvg, showCount: true }
+];
+const HUB_LINES = {
+ star_clock: 'Ding dong! You earned a golden clock star!'
+};
+
+/* ===== Jokes & cheers for this game (voice clips: rw:<id>_q, rw:<id>_a, rw:<id>) ===== */
+const REWARDS = {
+ theme: 'clock',
+ jokes: [
+  { id: 'j_clock_1', char: 'bear',
+   setup: 'Why did the kid throw a clock out the window?',
+   punchline: 'To see time fly!' },
+  { id: 'j_clock_2', char: 'bunny',
+   setup: 'Why is a clock never hungry at lunch?',
+   punchline: 'Because it always goes back for seconds!' }
+ ],
+ cheers: [
+  { id: 'c_clock_1', char: 'bear',
+   text: 'You checked the red hour hand and blue minute hand like a real time detective!' }
+ ]
+};
+
 Playroom.register({
  id: 'playroom-clock',
  title: 'Playroom Clock',
@@ -1015,6 +1050,14 @@ Playroom.register({
  ageMin: 5,
  iconSvg: ICON,
  lines: LINES,
+ hubLines: HUB_LINES,
+ save: {
+  key: STORE_KEY,
+  prefix: 'clock:',
+  treasures: d => (d.stars | 0) > 0 ? { 'clock:star': { count: d.stars | 0 } } : {}
+ },
+ treasures: TREASURES,
+ rewards: REWARDS,
  mount,
  unmount
 });

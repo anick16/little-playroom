@@ -970,6 +970,40 @@ function unmount(){
  // core.resetStage clears all layers & epoch timers
 }
 
+function miniTrainSvg(){
+ return `<rect x="-26" y="-12" width="44" height="24" rx="5" fill="#E5432D" stroke="#A62A1B" stroke-width="2.5"/>` +
+  `<rect x="-26" y="-26" width="22" height="18" rx="4" fill="#E5432D" stroke="#A62A1B" stroke-width="2.5"/>` +
+  `<rect x="6" y="-24" width="10" height="14" rx="3" fill="#34508F"/>` +
+  `<path d="M18 0L30 12H18Z" fill="#FFCF33"/>` +
+  `<circle cx="-14" cy="14" r="7" fill="#34508F" stroke="#FFCF33" stroke-width="2.5"/>` +
+  `<circle cx="8" cy="14" r="7" fill="#34508F" stroke="#FFCF33" stroke-width="2.5"/>`;
+}
+
+/* ===== Treasure Box keepsakes. icon() is drawn around 0,0 within about 38 units ===== */
+const TREASURES = [
+ { key: 'numtrain:golden', label: 'TRAIN STAR', bg: '#FFE6D6', icon: miniTrainSvg, showCount: true }
+];
+const HUB_LINES = {
+ star_train: 'Choo choo! You earned a golden train ticket!'
+};
+
+/* ===== Jokes & cheers for this game (voice clips: rw:<id>_q, rw:<id>_a, rw:<id>) ===== */
+const REWARDS = {
+ theme: 'train',
+ jokes: [
+  { id: 'j_train_1', char: 'bear',
+   setup: 'What do you call a train carrying bubblegum?',
+   punchline: 'A chew-chew train!' },
+  { id: 'j_train_2', char: 'frog',
+   setup: 'Why was six afraid of seven?',
+   punchline: 'Because seven, eight, nine!' }
+ ],
+ cheers: [
+  { id: 'c_train_1', char: 'bear',
+   text: 'You put those numbers together with patience and focus! Bear gives you a giant high five!' }
+ ]
+};
+
 Playroom.register({
  id: 'number-train',
  title: 'Number Train',
@@ -982,6 +1016,14 @@ Playroom.register({
  ageMin: 5,
  iconSvg: ICON,
  lines: LINES,
+ hubLines: HUB_LINES,
+ save: {
+  key: STORE_KEY,
+  prefix: 'numtrain:',
+  treasures: d => (d.tickets | 0) > 0 ? { 'numtrain:golden': { count: d.tickets | 0 } } : {}
+ },
+ treasures: TREASURES,
+ rewards: REWARDS,
  mount,
  unmount
 });

@@ -80,12 +80,16 @@ function register(gameDef){
   ageMin: 2,
   iconSvg: '',
   lines: {},
+  hubLines: {},
+  treasures: [],
   voicePrefix: prefix
  }, gameDef);
 
  if(Playroom.audio && Object.keys(normalized.lines).length){
   Playroom.audio.registerGroup(normalized.id, normalized.title, normalized.voicePrefix, normalized.lines);
  }
+ if(Playroom.progress) Playroom.progress.registerSave(normalized.id, normalized.save);
+ if(Playroom.rewards) Playroom.rewards.add(normalized.rewards);
 
  const idx = games.findIndex(g => g.id === normalized.id);
  if(idx >= 0) games[idx] = normalized;
@@ -504,6 +508,22 @@ function openGame(id){
  layout();
 }
 
+/* ===== Load every game in games/list.js, in order, then start ===== */
+function loadScript(src){
+ return new Promise(resolve => {
+  const s = document.createElement('script');
+  s.src = src;
+  s.async = false; // keep list order
+  s.onload = resolve;
+  s.onerror = () => { console.warn('Could not load ' + src); resolve(); }; // a missing game must not stop the shelf
+  document.head.appendChild(s);
+ });
+}
+
+function start(){
+ return Promise.all(Playroom.gameScripts().map(loadScript)).then(boot);
+}
+
 /* ===== Boot & global listeners ===== */
 function boot(){
  layers = {
@@ -625,6 +645,7 @@ Object.assign(Playroom, {
  openDashboard,
  openGame,
  getActiveGameId: () => activeGame ? (activeGame.id || (activeGame === Playroom.dashboard ? 'dashboard' : null)) : null,
- boot
+ boot,
+ start
 });
 })();

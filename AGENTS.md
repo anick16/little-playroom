@@ -8,10 +8,11 @@ Short guidelines for AI coding tools adding or editing games in **Little Playroo
 
 - **No build step.** Use plain HTML, CSS, SVG, and vanilla JavaScript wrapped in IIFEs attached to `window.Playroom`. Do not add npm, bundlers, ES modules, frameworks, or external CDN links/assets.
 - **Offline-first & relative paths only** (`./...`) so the app works on root domains, subpaths, and offline PWAs.
-- **Update the service worker every time.** Whenever you add or edit cached files, bump `C` in `sw.js` (e.g. `'little-playroom-15'` → `'little-playroom-16'`). If you add new files, list them in both `sw.js` `ASSETS` and `<script>` tags in `index.html`.
+- **Update the service worker every time.** Whenever you add or edit cached files, bump `C` in `sw.js` (e.g. `'little-playroom-15'` → `'little-playroom-16'`).
+- **A game describes itself.** Its save key, treasures, treasure art, jokes and cheers go in its own `Playroom.register(...)`, and its files go in `games/list.js`. Do not add game names to `index.html`, `sw.js`, `dashboard.js` or `shared/`.
 - Keep each game isolated in `games/<id>/` (split large games into `data.js`, `art.js`, `game.js` loaded in order).
 
-## Kid-Friendly Design Rules (Ages 2–5)
+## Kid-Friendly Design Rules (Ages 2–7)
 
 - **No timers, no countdowns, no fail states, and no game-over screens.** Keep every interaction kind and forgiving (for example, gentle rescues or automatic helpers if a child gets stuck).
 - **Tap must work alongside drag.** Young kids often tap instead of dragging; make touch targets large and generous.
@@ -23,6 +24,6 @@ Short guidelines for AI coding tools adding or editing games in **Little Playroo
 ## Before Finishing
 
 1. Run `node --check` on every modified JS file.
-2. Confirm every `<script>` path in `index.html` and every entry in `sw.js` `ASSETS` exists on disk.
+2. Confirm every file in `games/list.js`, every `<script>` path in `index.html` and every entry in `sw.js` `ASSETS` exists on disk.
 3. Verify the cache version `C` in `sw.js` was bumped if any cached file changed.
 4. Double-check layout math on both landscape iPad (`1024×768`) and portrait phone (`390×844`) viewports so text and controls stay inside bounds.

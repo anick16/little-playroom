@@ -3578,6 +3578,111 @@ function unmount(){
  sound = null;
 }
 
+/* ===== Treasure Box: Space Explorer has a page of its own ===== */
+const TREASURES = [
+ { id: 'mercury', key: 'space:mercury', label: 'MERCURY' },
+ { id: 'venus', key: 'space:venus', label: 'VENUS' },
+ { id: 'earth', key: 'space:earth', label: 'EARTH' },
+ { id: 'moon', key: 'space:moon', label: 'MOON' },
+ { id: 'mars', key: 'space:mars', label: 'MARS' },
+ { id: 'jupiter', key: 'space:jupiter', label: 'JUPITER' },
+ { id: 'saturn', key: 'space:saturn', label: 'SATURN' },
+ { id: 'uranus', key: 'space:uranus', label: 'URANUS' },
+ { id: 'neptune', key: 'space:neptune', label: 'NEPTUNE' },
+ { id: 'custom', key: 'space:custom', label: 'MY PLANET' }
+].map(t => Object.assign(t, {
+ art({ r, unlocked }){
+  const raw = t.id === 'custom' ? Playroom.spaceArt.customPlanetSvg(r * 0.92) : Playroom.spaceArt.planetSvg(t.id, r);
+  return unlocked ? raw : `<g opacity=".26">${raw}</g>`;
+ },
+ onTap: tapPlanetTreasure
+}));
+
+const factCursor = {};
+
+/* The child's own recording wins, then the next funny fact */
+function tapPlanetTreasure(item, ui){
+ Playroom.audio.snd.ding();
+ const kidKey = 'kid:space:' + item.id;
+ if(Playroom.audio.hasClip(kidKey)){
+  ui.clearToast();
+  Playroom.audio.playClip(kidKey, true);
+  return;
+ }
+ const w = Playroom.spaceExplorer.data.WORLDS[item.id];
+ const facts = (w && w.facts) || [];
+ if(!facts.length){
+  Playroom.audio.say(item.id === 'custom' ? 'space-explorer:builder' : 'space-explorer:' + item.id, true);
+  return;
+ }
+ const fi = (factCursor[item.id] || 0) % facts.length;
+ factCursor[item.id] = (fi + 1) % facts.length;
+ ui.showFact(w.name + ' FACT!', facts[fi], 'sf:' + item.id + '_' + fi, 'bunny');
+}
+
+const TREASURE_TAB = {
+ id: 'space',
+ label: 'SPACE',
+ color: '#4B6BD6',
+ bg: '#E3ECFF',
+ slotFill: '#23316B',
+ slotStroke: '#7090F0',
+ textColor: '#FFF8DC',
+ cols: [5, 4], // wide, tall
+ locked: 'hub:locked_space',
+ icon: () => `<g transform="scale(.56) rotate(22)">
+   <path d="M-12 18L-24 34L-8 28zM12 18L24 34L8 28z" fill="#E5432D"/>
+   <path d="M0 -34Q18 -14 14 22H-14Q-18 -14 0 -34z" fill="#F5F8FC" stroke="#34508F" stroke-width="4"/>
+   <path d="M0 -34Q11 -20 12 -6H-12Q-11 -20 0 -34z" fill="#E5432D"/>
+   <circle cy="2" r="8" fill="#58B6F0" stroke="#FFCF33" stroke-width="3"/>
+  </g>`
+};
+const HUB_LINES = {
+ locked_space: 'Fly the rocket in Space Explorer to find this sticker!'
+};
+
+function customDiffersFromDefault(c){
+ const d = Playroom.spaceExplorer.data.DEFAULT_CUSTOM;
+ if(!c || typeof c !== 'object') return false;
+ if(c.color !== d.color || c.pattern !== d.pattern || c.ring !== d.ring) return true;
+ if(!Array.isArray(c.aliens)) return false;
+ if(c.aliens.length !== d.aliens.length) return true;
+ return c.aliens.some((a, i) => !a || a.type !== d.aliens[i].type || Math.round(a.x) !== d.aliens[i].x || Math.round(a.y) !== d.aliens[i].y);
+}
+
+function treasuresFromSave(d){
+ const out = {};
+ const stickers = (d.stickers && typeof d.stickers === 'object') ? d.stickers : {};
+ for(const pid of Object.keys(stickers)) if(stickers[pid]) out['space:' + pid] = null;
+ if(d.customEdited || customDiffersFromDefault(d.custom)) out['space:custom'] = null;
+ return out;
+}
+
+/* Extra lines for scripts/generate-voices.py that are not in LINES */
+function extraVoiceLines(){
+ const out = {};
+ const worlds = Playroom.spaceExplorer.data.WORLDS;
+ for(const id of Object.keys(worlds)) (worlds[id].facts || []).forEach((f, i) => { out['sf:' + id + '_' + i] = f; });
+ return out;
+}
+
+/* ===== Jokes & cheers for this game (voice clips: rw:<id>_q, rw:<id>_a, rw:<id>) ===== */
+const REWARDS = {
+ theme: 'space',
+ jokes: [
+  { id: 'j_space_1', char: 'bunny',
+   setup: 'How do you throw a party in outer space?',
+   punchline: 'You planet!' },
+  { id: 'j_space_2', char: 'bear',
+   setup: 'Why did the cow fly up to outer space?',
+   punchline: 'To visit the Milky Way!' }
+ ],
+ cheers: [
+  { id: 'c_space_1', char: 'bunny',
+   text: 'What a curious space explorer! Asking questions and exploring new worlds makes your mind shine!' }
+ ]
+};
+
 Playroom.register({
  id: 'space-explorer',
  title: 'Space Explorer',
@@ -3590,6 +3695,13 @@ Playroom.register({
  ageMin: 4,
  iconSvg: CARD_ICON_SVG,
  lines: LINES,
+ hubLines: HUB_LINES,
+ save: { key: 'se-state-v1', prefix: 'space:', treasures: treasuresFromSave },
+ treasures: TREASURES,
+ treasureTab: TREASURE_TAB,
+ sharedDefs: () => Playroom.spaceArt.defs || '',
+ extraVoiceLines,
+ rewards: REWARDS,
  mount,
  unmount
 });
