@@ -21,6 +21,7 @@ const GAME_RESET_MAP = {
  'bunny-hop': { storageKey: 'bh-state-v1', prefix: 'bunnyhop:' },
  'number-train': { storageKey: 'nt-state-v1', prefix: 'numtrain:' },
  'lily-pad-hop': { storageKey: 'lph-state-v1', prefix: 'lilyhop:' },
+ 'playroom-clock': { storageKey: 'pc-state-v1', prefix: 'clock:' },
  'little-kitchen': { storageKey: null, prefix: 'kitchen:' },
  'dress-up': { storageKey: null, prefix: 'dress:' },
  'pet-care': { storageKey: null, prefix: 'pet:' },
@@ -259,6 +260,13 @@ function syncFromSaves(){
  const lph = readJson('lph-state-v1');
  if(lph && typeof lph === 'object' && (lph.stars | 0) > 0){
   const r = unlockInternal('lilyhop:dragonfly', { count: lph.stars | 0 });
+  if(r && r.changed) changed = true;
+ }
+
+ /* 7. Playroom Clock (pc-state-v1) */
+ const pc = readJson('pc-state-v1');
+ if(pc && typeof pc === 'object' && (pc.stars | 0) > 0){
+  const r = unlockInternal('clock:star', { count: pc.stars | 0 });
   if(r && r.changed) changed = true;
  }
 

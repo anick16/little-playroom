@@ -1202,14 +1202,14 @@ function initPanel(){
    settingsBox.append(bhSec);
   }
 
-  /* Number Games Level (Number Train & Lily-Pad Hop) */
+  /* Number & Clock Games Level (Number Train, Lily-Pad Hop & Playroom Clock) */
   if(progress && progress.getMathLevel){
    const mathSec = document.createElement('section');
    mathSec.className = 'section';
    const mathHead = document.createElement('div');
    mathHead.className = 'section-head';
    const mathTitle = document.createElement('h2');
-   mathTitle.textContent = 'Number Games Level';
+   mathTitle.textContent = 'Number & Clock Level';
    mathHead.append(mathTitle);
    mathSec.append(mathHead);
 
@@ -1217,7 +1217,7 @@ function initPanel(){
    const mRow = document.createElement('div');
    mRow.className = 'row';
    const mLbl = document.createElement('span');
-   mLbl.textContent = 'Number Train & Lily-Pad Hop';
+   mLbl.textContent = 'Number Train, Lily-Pad Hop & Clock';
    const mActs = document.createElement('div');
    mActs.className = 'row-actions';
    const levels = [

@@ -97,14 +97,19 @@ EXTRA_CLIPS = {
     "num:20": "twenty",
     "num:25": "twenty five",
     "num:30": "thirty",
+    "num:35": "thirty five",
     "num:40": "forty",
+    "num:45": "forty five",
     "num:50": "fifty",
+    "num:55": "fifty five",
     "num:60": "sixty",
     "op:plus": "plus",
     "op:minus": "minus",
     "op:equals": "equals",
     "op:makes": "makes",
     "op:now": "Now",
+    "op:oclock": "o'clock!",
+    "op:oh_five": "oh five",
     "op:smaller_hop": "Try a smaller hop to stay on the lily pads!",
     "op:skip_2": "Skip count by twos!",
     "op:skip_3": "Skip count by threes!",
@@ -225,7 +230,7 @@ def main():
         out_path = OUT_DIR / f"{slug}.mp3"
         if not args.force and out_path.exists() and out_path.stat().st_size > 500 and prev_pack.get(full_key) == text:
             continue
-        is_short_token = full_key.startswith("num:") or full_key in ("op:plus", "op:minus", "op:equals", "op:makes", "op:now")
+        is_short_token = full_key.startswith("num:") or full_key in ("op:plus", "op:minus", "op:equals", "op:makes", "op:now", "op:oclock", "op:oh_five")
         spd = 1.04 if is_short_token else SPEED
         samples, sr = kokoro.create(text, voice=VOICE, speed=spd, lang="en-us")
         trimmed = trim_silence(samples, sr, tight=is_short_token)
