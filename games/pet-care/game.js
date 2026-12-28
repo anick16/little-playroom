@@ -383,6 +383,7 @@ function mount(gameCtx){
    const petG = G(stage, drawBaseAnimal(false), 0, PET_Y, PET_S);
    const keys = Object.keys(BANDAIDS);
    const flying = []; // band-aids still on their way, so quick taps don't share a spot
+   let nextSpot = 0;
    const items = setTray(keys, { art: k => `<g transform="scale(.95)">${BANDAIDS[k]}</g>` });
 
    const it = dragger({
@@ -395,7 +396,7 @@ function mount(gameCtx){
       // A tap fills the next empty spot
       const spots = aidSpots(pet.char.id);
       const free = spots.find(s => !pet.bandaids.concat(flying).some(b => Math.hypot(b.x - s[0], b.y - s[1]) < 20));
-      [x, y] = free || spots[pet.bandaids.length % spots.length];
+      [x, y] = free || spots[nextSpot++ % spots.length];
      }else{
       // A drag stays where the child puts it
       x = clamp(p.x / PET_S, -124, 124);
