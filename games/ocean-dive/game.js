@@ -253,6 +253,104 @@ function clampHideX(rawX, v){
  return Math.max(-v.W / 2 + 115, Math.min(v.W / 2 - 95, rawX));
 }
 
+/* ===== Mission track: five stages, each a little harder ===== */
+const step = (kind, target, line, text) => ({ kind, target, line, text });
+const RIDDLES = { octopus: 'Three hearts', whale: 'The biggest', jellyfish: 'No bones', seahorse: 'Daddy carries babies', turtle: 'Has a shell', dolphin: 'Clicks and whistles' };
+const PHOTOS = { manta: 'Flies like a kite', squid: 'Squirts ink', dolphin: 'Jumps and whistles', clownfish: 'White stripes', whale: 'The biggest' };
+const FINDS = { clownfish: 'a clownfish', seahorse: 'a seahorse', turtle: 'a turtle', dolphin: 'a dolphin' };
+const DEEP = { a: ['anglerfish', 'dumbo', 'whale'], b: ['dumbo', 'jellyfish', 'glowfish'], c: ['octopus', 'glowfish', 'turtle'] };
+let lastDeep = '';
+const STAGES = [
+ { id: 'meet', name: 'MEET THEM', glowAfter: 0, make: () => Playroom.quest.pick(Object.keys(FINDS), 3).map(id => step('find', id, 'q_f_' + id, 'Find ' + FINDS[id])) },
+ { id: 'riddle', name: 'RIDDLES', glowAfter: 2, make: () => Playroom.quest.pick(Object.keys(RIDDLES), 4).map(id => step('find', id, 'q_r_' + id, RIDDLES[id])) },
+ { id: 'camera', name: 'CAMERA', glowAfter: 2, make: () => Playroom.quest.pick(Object.keys(PHOTOS), 3).map(id => step('photo', id, 'q_p_' + id, PHOTOS[id])) },
+ { id: 'snack', name: 'SNACK TRIP', glowAfter: 0, make: () => Playroom.quest.pick(['turtle', 'dolphin', 'manta'], 2).flatMap(id => [step('feed', id, 'q_s_' + id, 'Feed it'), step('photo', id, 'q_s2_' + id, 'Now a photo')]) },
+ /* All three are named at once: she has to remember them (tapping the bar says it again) */
+ { id: 'deep', name: 'DEEP DIVE', glowAfter: 2, make: () => {
+  const k = lastDeep = Playroom.quest.pick(Object.keys(DEEP).filter(t => t !== lastDeep), 1)[0];
+  return DEEP[k].map((id, i) => step('find', id, 'q_d_' + k, 'Friend ' + (i + 1)));
+ } }
+];
+/* A browser can hold the old page for a few minutes after an update, without shared/quest.js: play on without missions */
+const NO_QUEST = { active: () => false, step: () => null, button(){}, stop(){}, show(){}, event: () => 'no' };
+const quest = !Playroom.quest ? NO_QUEST : Playroom.quest.create({
+ title: 'Ocean Missions',
+ stages: STAGES,
+ icon: (s, r) => `<g transform="scale(${(r / 52).toFixed(2)})">${creatureSvg(s.target, { glow: true })}</g>`,
+ words: () => showWordLabels(),
+ getTrack: () => state.track,
+ save: () => saveState(state),
+ ctx: () => ctx
+});
+
+function openQuests(){
+ sceneToken++;
+ stopLoop();
+ ctx.clearAll();
+ ctx.layers.tray.innerHTML = '';
+ ctx.layers.cust.innerHTML = '';
+ ctx.layers.stage.innerHTML = '';
+ activeMissionRefresh = null;
+ ctx.setNav('dashboard', ctx.goDashboard);
+ quest.show(enterDive, enterDive);
+}
+
+function missionMeta(track){
+ const done = (track && track.done) || {};
+ const gold = (track && track.gold) || {};
+ const states = STAGES.map(s => gold[s.id] ? 2 : done[s.id] ? 1 : 0);
+ return states.some(Boolean) ? { states } : null;
+}
+
+function unlockNextDecor(){
+ state.missionsDone = (state.missionsDone || 0) + 1;
+ state.unlockedDecor = Array.isArray(state.unlockedDecor) ? state.unlockedDecor : [];
+ const nextDecor = UNLOCK_DECOR_TYPES.find(t => !state.unlockedDecor.includes(t)) || null;
+ let unlockedMsg = '';
+ if(nextDecor){
+  state.unlockedDecor.push(nextDecor);
+  newFindPulse = true;
+  unlockedMsg = DECOR_NAMES[nextDecor] || nextDecor;
+ }
+ saveState(state);
+ return unlockedMsg;
+}
+
+/* The child did something a mission might be waiting for */
+function questDid(kind, id){
+ const got = quest.event(kind, id);
+ if(got === 'no') return false;
+ if(activeMissionRefresh) activeMissionRefresh();
+ sound.missionDone();
+ ctx.burst(0, -80, ['#FFCF33', '#8FE4FF', '#FF79B0', '#6CBF5B', '#fff'], got === 'stage' ? 30 : 12);
+ const token = sceneToken;
+ const after = (ms, fn) => ctx.later(() => { if(token === sceneToken) fn(); }, ms);
+ if(got === 'stage'){
+  const r = quest.last;
+  const unlockedMsg = unlockNextDecor();
+  const mMeta = missionMeta(state && state.track);
+  if(mMeta && Playroom.progress) Playroom.progress.unlock('ocean:missions', mMeta);
+  showMissionToast(
+   showWordLabels() ? (r.gold ? 'GOLD STAR!' : 'MISSION COMPLETE!') : 'YAY!',
+   unlockedMsg && showWordLabels() ? '+ ' + unlockedMsg.toUpperCase() + '!' : ''
+  );
+  after(2600, () => ctx.say(r.gold ? 'q_gold' : 'q_done'));
+  after(6400, openQuests);
+ }else{
+  const next = quest.step();
+  after(2600, () => { if(quest.step() === next) quest.sayStep(); });
+ }
+ return true;
+}
+/* Picking the wrong friend on purpose: after a couple, the answer shows */
+function questGuess(kind, id){
+ const s = quest.step();
+ if(!s || s.kind !== kind || s.target === id) return false;
+ quest.miss();
+ if(activeMissionRefresh) activeMissionRefresh();
+ return true;
+}
+
 /* ===== Mission Engine + Unlockable Aquarium Decorations ===== */
 function getCurrentMission(){
  if(!state) return MISSIONS[0];
@@ -296,6 +394,7 @@ function showMissionToast(titleText, subText){
 }
 
 function trackMission(missionKey, amount = 1, isAbsolute = false){
+ if(quest.active()) return; // the everyday mission rests during a track stage
  if(!ctx || !state) return;
  const m = getCurrentMission();
  if(!m || m.id !== missionKey) return;
@@ -304,18 +403,9 @@ function trackMission(missionKey, amount = 1, isAbsolute = false){
  missionProgress[m.id] = nextVal;
  if(activeMissionRefresh) activeMissionRefresh();
  if(nextVal >= m.target){
-  state.missionsDone = (state.missionsDone || 0) + 1;
-  state.unlockedDecor = Array.isArray(state.unlockedDecor) ? state.unlockedDecor : [];
-  const nextDecor = UNLOCK_DECOR_TYPES.find(t => !state.unlockedDecor.includes(t)) || null;
-  let unlockedMsg = '';
-  if(nextDecor){
-   state.unlockedDecor.push(nextDecor);
-   newFindPulse = true;
-   unlockedMsg = DECOR_NAMES[nextDecor] || nextDecor;
-  }
-  saveState(state);
+  const unlockedMsg = unlockNextDecor();
   const spokenName = Playroom.progress ? Playroom.progress.getSpokenName() : '';
-  const cheer = nextDecor
+  const cheer = unlockedMsg
    ? `Mission complete! ${spokenName ? spokenName + ' ' : 'You '}unlocked the ${unlockedMsg} for the aquarium!`
    : (spokenName ? `Mission complete! Awesome job, ${spokenName}!` : 'Mission complete! Awesome ocean explorer!');
   advanceMission(false);
@@ -330,6 +420,7 @@ function trackMission(missionKey, amount = 1, isAbsolute = false){
 }
 
 function renderMissionBubble(layer, v){
+ if(quest.active()){ layer.innerHTML = ''; quest.bar(layer, v); return; }
  if(!layer) return;
  layer.innerHTML = '';
  const m = getCurrentMission();
@@ -644,11 +735,16 @@ function enterDive(){
  const bottomBarG = ctx.G(hudG, '');
  const camBtnG = ctx.G(hudG, '');
  const bannerG = ctx.G(hudG, '');
+ const questBtnG = ctx.G(hudG, '');
  const whisperG = ctx.G(hudG, '');
  whisperG.setAttribute('pointer-events', 'none');
  const modalG = ctx.G(stage, '');
 
- activeMissionRefresh = () => renderMissionBubble(missionG, ctx.view);
+ let diveScreen = null;
+ activeMissionRefresh = () => {
+  renderMissionBubble(missionG, ctx.view);
+  if(diveScreen) diveScreen.say = quest.active() ? quest.step().line : 'dive';
+ };
 
  function redrawSub(){
   subArt.innerHTML = submarineSvg(state.pilot, 1.0, headlightOn);
@@ -803,6 +899,8 @@ function enterDive(){
   showDiscoveryBanner(cid, false);
   drawBottomBar(ctx.view);
   trackMission('snap_2_photos', 1);
+  if(!questDid('photo', cid)) questGuess('photo', cid);
+  if(cid === 'whale' && !questDid('find', cid)) questGuess('find', cid);
  }
 
  function triggerDiscover(entOrId, sx, sy){
@@ -823,6 +921,7 @@ function enterDive(){
   drawBottomBar(ctx.view);
 
   /* Mission tracking */
+  questDid('find', id);
   if(def && def.mech === 'still') trackMission('shy_friend', 1, true);
   if(def && def.glows && def.zone === 'dark') trackMission('deep_glow_2', 1);
 
@@ -894,12 +993,15 @@ function enterDive(){
   });
   drawDepthMeter(v);
   renderMissionBubble(missionG, v);
+  questBtnG.innerHTML = '';
+  quest.button(questBtnG, v.W / 2 - 58, -v.cy + (v.W < 860 && v.k < .7 ? 320 : Math.max(168, 96 / v.k + 46)));
   drawBottomBar(v);
   drawCameraButton(v);
  }
 
  draw();
- ctx.say('dive');
+ if(quest.active()) quest.sayStep();
+ else ctx.say('dive');
 
  /* Main dive animation loop */
  startLoop((dt, t) => {
@@ -1166,11 +1268,14 @@ function enterDive(){
       sound.munch();
       ctx.burst(ent.x, ent.y + worldShiftY, ['#FF5E89', '#FFCF33', '#FFFFFF'], 7);
       spawnCountPop(ctx.layers.fx, ent.x, ent.y + worldShiftY - 34, feedCount);
-      if(feedCount <= 6) speakLine(countWord(feedCount));
       trackMission('feed_3', 1);
+      const hitQuest = questDid('feed', def.id) || questDid('find', def.id);
+      if(feedCount <= 6 && !hitQuest) speakLine(countWord(feedCount));
       if(!ent.found){
        ent.found = true;
        triggerDiscover(ent, ent.x, ent.y);
+      }else if(hitQuest){
+       ctx.say('q_yes', true);
       }
      }
     }
@@ -1216,10 +1321,13 @@ function enterDive(){
     const dot = (dx * Math.cos(rad) + dy * Math.sin(rad)) / Math.max(1, distSub);
     const inBeam = headlightOn && distSub < 380 && dot > 0.72;
     if(inBeam){
+     const prevLit = ent.litProg;
      ent.litProg = Math.min(1, ent.litProg + dt * 1.45);
      if(ent.litProg >= 1 && !ent.found){
       ent.found = true;
       triggerDiscover(ent, ent.x, ent.y);
+     }else if(prevLit < 1 && ent.litProg >= 1 && ent.found){
+      if(questDid('find', def.id)) ctx.say('q_yes', true);
      }
     }else{
      ent.litProg = Math.max(0, ent.litProg - dt * 0.5);
@@ -1295,8 +1403,8 @@ function enterDive(){
   }
  });
 
- ctx.setScreen({
-  say: 'dive',
+ diveScreen = {
+  say: quest.active() ? quest.step().line : 'dive',
   down(p, id, t){
    const actEl = getAct(t);
    const act = actEl && actEl.getAttribute('data-act');
@@ -1319,6 +1427,10 @@ function enterDive(){
     sound.pop();
     return;
    }
+   if(act === 'questOpen'){ sound.pop(); openQuests(); return; }
+   if(act === 'questSpeak'){ sound.pop(); quest.sayStep(); return; }
+   if(act === 'questStop'){ sound.pop(); quest.stop(); activeMissionRefresh(); return; }
+   if(act === 'buoy' && quest.active()){ sound.buoyBell(); quest.sayStep(); return; }
    if(act === 'missionSpeak' || act === 'buoy'){
     if(act === 'buoy') sound.buoyBell();
     else sound.pop();
@@ -1385,6 +1497,17 @@ function enterDive(){
     const cid = actEl.getAttribute('data-id');
     const ent = entities.find(e => e.def.id === cid);
     if(!ent) return;
+    const want = quest.step();
+    if(want && want.kind === 'find'){
+     const visible = !ent.def.glows || ent.def.zone !== 'dark' || ent.found || ent.litProg > 0.35;
+     if(cid === want.target && ent.found){ if(questDid('find', cid)) ctx.say('q_yes', true); return; }
+     if(cid !== want.target && visible && questGuess('find', cid)){ sound.pop(); ctx.say('q_no', true); return; }
+    }
+    if(want && want.kind === 'find' && cid === want.target && ent.def.mech === 'food' && !ent.found){
+     sound.pop();
+     ctx.say('q_snack', true);
+     return;
+    }
     /* Shy creature gentle brake & whisper cue instead of ramming! */
     if(ent.def.mech === 'still' && !ent.found){
      const dist = Math.hypot(ent.x - subX, ent.y - subY);
@@ -1483,7 +1606,8 @@ function enterDive(){
   },
   layout: draw,
   hint: () => [[subX + 120, subY - ctx.view.cy - camY + 120]]
- });
+ };
+ ctx.setScreen(diveScreen);
 
  if(token !== sceneToken) return;
  ctx.idle();
@@ -2459,6 +2583,7 @@ function mount(c){
  sound = sfx();
  missionProgress = {};
  activeMissionRefresh = null;
+ quest.stop();
  ctx.setDefs(GAME_DEFS);
  enterDive();
 }
@@ -2467,6 +2592,7 @@ function unmount(){
  stopLoop();
  if(Playroom.audio && Playroom.audio.stopKidRecord) Playroom.audio.stopKidRecord(true);
  activeMissionRefresh = null;
+ quest.stop();
  ctx = null;
  state = null;
  sound = null;
@@ -2508,7 +2634,22 @@ const TREASURES = [
    ui.showReward();
   }
  }
-}));
+})).concat([{
+ id: 'missions',
+ key: 'ocean:missions',
+ label: 'MISSIONS',
+ rare: true,
+ art({ r, unlocked, meta }){
+  const raw = Playroom.quest && Playroom.quest.badgeSvg
+   ? Playroom.quest.badgeSvg(r, unlocked ? meta : null, '#1E9AD6')
+   : '<circle r="18" fill="#FFCF33" stroke="#C98A00" stroke-width="3"/>';
+  return unlocked ? raw : `<g opacity=".26">${raw}</g>`;
+ },
+ onTap(item, ui){
+  Playroom.audio.snd.splash();
+  ui.showReward();
+ }
+}]);
 
 const TREASURE_TAB = {
  id: 'ocean',
@@ -2529,6 +2670,8 @@ function treasuresFromSave(d){
  const out = {};
  const found = (d.discovered && typeof d.discovered === 'object') ? d.discovered : {};
  for(const cid of Object.keys(found)) if(found[cid]) out['ocean:' + cid] = null;
+ const mMeta = missionMeta(d.track);
+ if(mMeta) out['ocean:missions'] = mMeta;
  return out;
 }
 

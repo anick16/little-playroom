@@ -35,8 +35,8 @@ Installing it on your home screen gives you a full-screen app icon that works of
 - **Number Train** — Couple numbered freight cars with Bear to hit target sums, practice making 10/20 on a visual ten-frame, and solve equation tickets (ages 5–7).
 - **Lily-Pad Hop** — Leap Frog forward (`+`), backward (`−`), and skip-count (`2s`, `5s`, `10s`) along a numbered pond to catch golden dragonflies and glowing fireflies (ages 5–7).
 - **Playroom Clock** — Learn to tell time with color-coded analog and digital clocks, drag or tap the hour and minute hands for O'Clock, Half & Quarter, and Read the Clock rounds alongside Bear, Bunny, and Frog's daily routines (ages 5–7).
-- **Space Explorer** — Fly through all 8 planets plus the Moon and Sun, earn planet stickers, record kid voice notes, and land your rocket on a custom silly planet you design.
-- **Ocean Dive** — Steer a submarine through Sunny Reef, Blue Water, Twilight, and Deep Dark zones, snap underwater photos, complete surface buoy missions, and decorate your Aquarium & Picture Book.
+- **Space Explorer** — Fly through all 8 planets plus the Moon and Sun, earn planet stickers, record kid voice notes, and land your rocket on a custom silly planet you design. Five mission stages go from finding planets to riddles and delivery trips.
+- **Ocean Dive** — Steer a submarine through Sunny Reef, Blue Water, Twilight, and Deep Dark zones, snap underwater photos, complete surface buoy missions, and decorate your Aquarium & Picture Book. Five mission stages go from meeting friends to riddles, photos and deep dives.
 - **Little Kitchen** — Cook and count toppings for pizza, pancakes, and cupcakes for Bear, Bunny, and Frog.
 - **Dress-Up** — Style Bear, Bunny, and Frog with classic, Space, and Ocean hats, glasses, outfits, stickers, and wear your favorite hat inside the Rocket and Submarine.
 - **Pet Care** — Wash, rinse, dry, brush, bandage, and treat muddy animal friends.
@@ -60,8 +60,8 @@ Hold the small **gear** button in the top-left corner of the Playroom home scree
 
 ### Home Treasure Box
 Tap the shiny **Treasure Chest** on the teal shelf next to Bear, Bunny, and Frog to open the full-screen **Sticker & Keepsake Album** collecting rewards from all 11 games (tap unlocked keepsakes to hear themed jokes, growth-mindset cheers, and funny Space Explorer facts):
-- **Space:** Planet stickers + your custom silly planet
-- **Ocean:** Discovered sea creatures, underwater photos & rare surprises
+- **Space:** Planet stickers, your custom silly planet & mission badge
+- **Ocean:** Discovered sea creatures, underwater photos, rare surprises & mission badge
 - **Stars:** Kitchen Chef Stars, Dress-Up Stars, Pet Care Hearts, Little House Wish Stars, Bunny Hop world keepsakes, Number Train Golden Tickets, Lily-Pad Hop Pond Stars, Playroom Clock Stars & Build & Zoom Cups
 - **Daily:** Daily surprise visitors caught in Space Explorer & Ocean Dive
 
@@ -87,6 +87,7 @@ Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`, `bh-state-v1`, `nt-sta
 │   ├── progress.js               # Name, word labels, shelf rotation & Treasure Box store
 │   ├── audio.js                  # Web Audio synth, TTS warm-up, IndexedDB voices & backup
 │   ├── rewards.js                # Themed giggle jokes, growth-mindset cheers & star cards
+│   ├── quest.js                  # Shared 5-stage mission tracks & clue bar
 │   └── core.js                   # Playroom engine, registry, layout, drag/tap & hint hand
 └── games/
     ├── list.js                   # The game shelf: the one shared file to edit for a new game

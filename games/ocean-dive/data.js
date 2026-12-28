@@ -41,7 +41,38 @@ const LINES = {
 
  /* 2 rare surprises */
  golden_seahorse: 'A rare golden seahorse! What a shiny treasure!',
- bottle: 'A message in a bottle! A secret postcard from the sea!'
+ bottle: 'A message in a bottle! A secret postcard from the sea!',
+ q_pick: 'Pick a mission!',
+ q_locked: 'Finish the one before to open this!',
+ q_done: 'Mission complete! What a brave ocean explorer!',
+ q_gold: 'Wow! No wrong guesses! You earned a gold star!',
+ q_yes: 'Yes! You got it!',
+ q_snack: 'Give it a snack! Tap the food button.',
+ q_no: 'Not that one. Keep looking!',
+ q_f_clownfish: 'Can you find a clownfish? Peek where it hides!',
+ q_f_seahorse: 'Can you find a seahorse? Peek where it hides!',
+ q_f_turtle: 'Can you find a sea turtle? Give it a snack!',
+ q_f_dolphin: 'Can you find a dolphin? Swim down to the blue water and give it a snack!',
+ q_r_octopus: 'Who has three hearts and can change color?',
+ q_r_whale: 'Find the biggest animal of all!',
+ q_r_jellyfish: 'Who has no brain and no bones? Hold very still!',
+ q_r_seahorse: 'Which daddy carries the babies?',
+ q_r_turtle: 'Who swims with a shell on its back?',
+ q_r_dolphin: 'Who talks with clicks and whistles?',
+ q_p_manta: 'Take a photo of the fish that flies like a big kite!',
+ q_p_squid: 'Take a photo of the one that squirts ink!',
+ q_p_dolphin: 'Take a photo of the one that jumps and whistles!',
+ q_p_clownfish: 'Take a photo of the orange fish with white stripes!',
+ q_p_whale: 'Take a photo of the biggest animal!',
+ q_s_turtle: 'Snack time! Drop food for the sea turtle!',
+ q_s_dolphin: 'Snack time! Drop food for the dolphin!',
+ q_s_manta: 'Snack time! Drop food for the manta ray!',
+ q_s2_turtle: 'Now take the sea turtle’s photo!',
+ q_s2_dolphin: 'Now take the dolphin’s photo!',
+ q_s2_manta: 'Now take the manta ray’s photo!',
+ q_d_a: 'Deep dive! Find the fish with a lantern on its head, then the octopus with little ears, then the biggest animal. Remember!',
+ q_d_b: 'Deep dive! Find the octopus with little ears, then the one with no bones, then the fish that sparkles in the dark. Remember!',
+ q_d_c: 'Deep dive! Find the one with three hearts, then the fish that sparkles in the dark, then the sea turtle. Remember!'
 };
 
 const STORAGE_KEY = 'od-state-v1';
@@ -287,7 +318,8 @@ function freshState(){
   missionId: MISSIONS[0].id,
   missionsDone: 0,
   factIdx: {},
-  nextDecorId: 10
+  nextDecorId: 10,
+  track: { done: {}, gold: {} }
  };
 }
 
@@ -353,6 +385,7 @@ function loadState(){
   if(Number.isFinite(parsed.missionsDone) && parsed.missionsDone >= 0){
    base.missionsDone = parsed.missionsDone | 0;
   }
+  if(parsed.track) base.track = Playroom.quest ? Playroom.quest.cleanTrack(parsed.track) : parsed.track;
   if(parsed.factIdx && typeof parsed.factIdx === 'object'){
    for(const k of Object.keys(parsed.factIdx)){
     const v = parsed.factIdx[k] | 0;
