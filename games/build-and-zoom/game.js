@@ -1,11 +1,12 @@
-/* Build & Zoom: build a car in the garage, then drive it. When the road gets tricky, swap a part. Nobody loses. */
+/* Build & Zoom: build a car in the garage, then drive five roads that open one after another.
+   When a road gets tricky, swap a part. Nobody loses. */
 (function(){
 'use strict';
 
 const Playroom = window.Playroom = window.Playroom || {};
 const data = Playroom.buildZoomData;
 const art = Playroom.buildZoomArt;
-const { BODIES, WHEELS, EXTRAS, COLORS, PLACES, hasPart } = data;
+const { BODIES, WHEELS, EXTRAS, COLORS, PLACES, hasPart, isOpen, hasExtra } = data;
 
 let ctx = null;
 let st = null;
@@ -57,8 +58,10 @@ function clearScreen(){
  for(const k of ['stage', 'tray', 'cust', 'counter']) ctx.layers[k].innerHTML = '';
 }
 
-function honk(body){
- if(body === 'fire') [0, .22, .44, .66].forEach((t, i) => tone(i % 2 ? 560 : 740, .22, 'triangle', .16, t));
+function honk(car){
+ const body = car.body;
+ if(car.extras.includes('horn')) [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i === 5 ? .4 : .14, 'triangle', .16, i * .12));
+ else if(body === 'fire') [0, .22, .44, .66].forEach((t, i) => tone(i % 2 ? 560 : 740, .22, 'triangle', .16, t));
  else if(body === 'garbage' || body === 'pickup') [0, .3].forEach(t => { tone(196, .24, 'sawtooth', .09, t); tone(247, .24, 'sawtooth', .07, t); });
  else [0, .18].forEach(t => { tone(440, .13, 'square', .07, t); tone(554, .13, 'square', .06, t); });
 }
@@ -104,7 +107,7 @@ function drawGarage(bounce){
   const g = button(layers.stage, `<rect x="-68" y="-38" width="136" height="76" rx="18" fill="${on ? '#FFF2B8' : '#fff'}" stroke="${on ? '#F0A500' : '#8FA6C4'}" stroke-width="${on ? 6 : 4}"/><g transform="translate(0 25) scale(.32)">${art.carSvg(c)}</g>`, (i - 1) * 154, slotY, 1, () => {
    st.slot = i;
    save();
-   honk(st.cars[i].body);
+   honk(st.cars[i]);
    drawGarage(true);
   });
   g.setAttribute('aria-label', 'Car ' + (i + 1));
@@ -118,7 +121,7 @@ function drawGarage(bounce){
  const shown = G(layers.stage, `<g class="${bounce ? 'pop' : ''}" style="transform-origin:0 0">${art.carSvg(car)}</g>`, cx, carY - 4, size);
  shown.style.cursor = 'pointer';
  shown.btnRepeat = true;
- shown.btn = () => honk(car.body);
+ shown.btn = () => honk(car);
 
  const go = goSpot();
  button(layers.stage, `<g class="pulse"><circle cy="7" r="74" fill="#1E3266" opacity=".35"/><circle r="74" fill="#3FA34D" stroke="#fff" stroke-width="7"/>${text('GO!', 50, '#fff', 18)}</g>`, go.x, go.y, 1, places);
@@ -129,10 +132,11 @@ function drawGarage(bounce){
   const on = t.id === tab;
   button(layers.stage, pill(tabW - 10, 50, on ? '#34508F' : '#fff', on ? '#FFCF33' : '#34508F') + text(t.label, 20, on ? '#fff' : '#34508F', 7), (i - 1.5) * tabW, v.ty - 104, 1, () => { tab = t.id; drawGarage(); });
  });
- const list = tab === 'color' ? COLORS.map(id => ({ id })) : { body: BODIES, wheels: WHEELS, extras: EXTRAS }[tab];
+ const list = tab === 'color' ? COLORS.map(id => ({ id })) : { body: BODIES, wheels: WHEELS, extras: EXTRAS.filter(e => hasExtra(st, e.id)) }[tab];
  const isOn = id => tab === 'extras' ? car.extras.includes(id) : car[tab] === id;
  ctx.setTray(list.map(o => o.id), { art: id => (isOn(id) ? '<circle r="57" fill="#FFF2B8" stroke="#F0A500" stroke-width="7"/>' : '') + art.partSvg(tab, id, car) }).forEach((g, i) => {
   const o = list[i];
+  if(list.length > 6) ctx.put(g, g.p.x, 0, .76); // room for the parts won on the road
   if(o.label && labels()) g.insertAdjacentHTML('beforeend', `<g transform="translate(0 66)">${pill(Math.max(76, o.label.length * 13 + 22), 28, '#fff', '#34508F')}${text(o.label, 16, '#34508F', 6)}</g>`);
   g.btn = () => {
    if(tab === 'extras') car.extras = isOn(o.id) ? car.extras.filter(e => e !== o.id) : car.extras.concat(o.id);
@@ -154,7 +158,11 @@ function places(){
   const top = -v.cy, bottom = v.H - v.cy;
   l.wall.innerHTML = `<rect x="${-v.W / 2}" y="${top}" width="${v.W}" height="${v.H}" fill="#BDE7FA"/><path d="M${-v.W / 2} ${bottom - 170}Q${-v.W / 4} ${bottom - 250} 0 ${bottom - 170}T${v.W / 2} ${bottom - 180}V${bottom}H${-v.W / 2}Z" fill="#8CCB6E"/><rect x="${-v.W / 2}" y="${bottom - 82}" width="${v.W}" height="82" fill="#5E6485"/><path d="M${-v.W / 2} ${bottom - 40}H${v.W / 2}" stroke="#fff" stroke-width="7" stroke-dasharray="44 34"/>`;
  });
- ctx.setScreen({ say: 'places', layout: drawPlaces, hint: () => null });
+ const hint = () => {
+  const c = screen === 'places' && mapCards().find(c => isOpen(st, c.i) && !st.stages[c.p.id]);
+  return c ? [[c.x, c.y]] : null;
+ };
+ ctx.setScreen({ say: 'places', layout: drawPlaces, hint });
  drawPlaces();
  ctx.say('places');
  ctx.idle();
@@ -168,26 +176,46 @@ function drawPlaces(){
  G(layers.stage, text('Where to?', wide ? 54 : 56, '#2B3D6B'), 0, safeTop + 12);
  button(layers.stage, pill(270, 50, st.easy ? '#FFF2B8' : '#fff', st.easy ? '#F0A500' : '#34508F') + text(st.easy ? 'CAR DRIVES ITSELF' : 'I DRIVE', 20, '#34508F', 7), 0, safeTop + 66, 1, () => { st.easy = !st.easy; save(); drawPlaces(); });
 
- const cw = wide ? Math.min(290, (v.W - 88) / 3) : Math.min(660, v.W - 80), ch = wide ? 330 : 236;
- const mid = (safeTop + 100 + bottom - 90) / 2;
- PLACES.forEach((p, i) => {
-  const x = wide ? (i - 1) * (cw + 26) : 0;
-  const y = wide ? mid : mid + (i - 1) * (ch + 22);
-  const picW = wide ? cw - 24 : 330, picH = wide ? 180 : ch - 24;
-  const px = wide ? -picW / 2 : -cw / 2 + 12, py = -ch / 2 + 12;
+ mapCards().forEach(({ p, i, x, y, cw, ch }) => {
+  const open = isOpen(st, i), done = st.stages[p.id] > 0;
+  const next = open && !done;
+  const picW = cw - 20, picH = ch - 100;
+  const px = -picW / 2, py = -ch / 2 + 10;
   const id = 'bzPic' + p.id;
   const scenery = art.SCENERY[p.id];
-  const tx = wide ? 0 : 170, ty = wide ? 72 : -34;
-  button(layers.stage, `
-   <rect x="${-cw / 2}" y="${-ch / 2 + 8}" width="${cw}" height="${ch}" rx="28" fill="#1E3266" opacity=".25"/>
-   <rect x="${-cw / 2}" y="${-ch / 2}" width="${cw}" height="${ch}" rx="28" fill="#fff" stroke="#34508F" stroke-width="5"/>
+  const card = button(layers.stage, `
+   ${next ? `<rect class="pulse" x="${-cw / 2 - 9}" y="${-ch / 2 - 9}" width="${cw + 18}" height="${ch + 18}" rx="34" fill="#FFCF33"/>` : ''}
+   <rect x="${-cw / 2}" y="${-ch / 2 + 8}" width="${cw}" height="${ch}" rx="26" fill="#1E3266" opacity=".25"/>
+   <rect x="${-cw / 2}" y="${-ch / 2}" width="${cw}" height="${ch}" rx="26" fill="#fff" stroke="${next ? '#F0A500' : '#34508F'}" stroke-width="${next ? 7 : 5}"/>
    <clipPath id="${id}"><rect x="${px}" y="${py}" width="${picW}" height="${picH}" rx="18"/></clipPath>
    <g clip-path="url(#${id})"><rect x="${px}" y="${py}" width="${picW}" height="${picH}" fill="${p.sky[0]}"/>
-    <g transform="translate(${px + picW / 2} ${py + picH - 44})"><g transform="translate(${-picW * .3} 0) scale(.78)">${scenery[0]}</g><g transform="translate(${picW * .27} 0) scale(.78)">${scenery[1]}</g>
-    <rect x="${-picW}" width="${picW * 2}" height="70" fill="${p.ground}"/><rect x="${-picW}" width="${picW * 2}" height="17" fill="${p.road}"/><g transform="translate(-8 8) scale(.46)">${art.carSvg(myCar())}</g></g></g>
-   <g transform="translate(${tx} ${ty})">${text(p.label, wide ? 25 : 27, '#2B3D6B')}
-    ${p.ahead.map((h, k) => `<g transform="translate(${(k - (p.ahead.length - 1) / 2) * 60} ${wide ? 42 : 48})">${art.hazardSvg(h)}</g>`).join('')}
-    ${st.done[p.id] ? `<g transform="translate(${wide ? cw * .36 : 118} ${wide ? 42 : 48}) scale(.8)">${art.cupSvg()}</g>` : ''}</g>`, x, y, 1, () => drive(p));
+    <g transform="translate(0 ${py + picH - 36})"><g transform="translate(${-picW * .32} 0) scale(.66)">${scenery[0]}</g><g transform="translate(${picW * .3} 0) scale(.66)">${scenery[1]}</g>
+    <rect x="${-picW}" width="${picW * 2}" height="70" fill="${p.ground}"/><rect x="${-picW}" width="${picW * 2}" height="14" fill="${p.road}"/><g transform="translate(-4 6) scale(.38)">${art.carSvg(myCar())}</g></g></g>
+   <g transform="translate(0 ${ch / 2 - 62})">${text(p.label, 22, '#2B3D6B')}</g>
+   <g transform="translate(0 ${ch / 2 - 30})">${p.ahead.map((h, k) => `<g transform="translate(${(k - (p.ahead.length - 1) / 2) * 46}) scale(.76)">${art.hazardSvg(h)}</g>`).join('')}</g>
+   ${done ? `<g transform="translate(${cw / 2 - 34} ${ch / 2 - 34}) scale(.9)">${art.cupSvg()}</g>` : ''}
+   ${open ? '' : `<rect x="${-cw / 2}" y="${-ch / 2}" width="${cw}" height="${ch}" rx="26" fill="#2B3D6B" opacity=".6"/><g transform="translate(0 -26)"><path d="M-20 0V-18A20 20 0 0 1 20-18V0" fill="none" stroke="#fff" stroke-width="11"/><rect x="-34" y="-4" width="68" height="54" rx="12" fill="#FFCF33" stroke="#fff" stroke-width="5"/><circle cy="18" r="8" fill="#22304F"/><path d="M0 20V34" stroke="#22304F" stroke-width="7" stroke-linecap="round"/></g>`}
+   <g transform="translate(${-cw / 2 + 28} ${-ch / 2 + 28})"><circle r="21" fill="#fff" stroke="#34508F" stroke-width="4"/>${text(i + 1, 25, '#2B3D6B', 9)}</g>`, x, y, 1, () => {
+   if(open) return drive(p);
+   tone(220, .12, 'sine', .2, 0, 160);
+   ctx.say('locked');
+  });
+  card.setAttribute('aria-label', p.label + (open ? '' : ' (locked)'));
+ });
+}
+
+/* Where the five stage cards sit: three and two when wide, two, two and one when tall */
+function mapCards(){
+ const { v, wide, bottom, safeTop } = edges();
+ const cols = wide ? 3 : 2, rows = Math.ceil(PLACES.length / cols), gap = 22;
+ const top = safeTop + 108, space = bottom - 40 - top;
+ const cw = Math.min(330, (v.W - 56 - gap * (cols - 1)) / cols);
+ const ch = Math.min(290, (space - gap * (rows - 1)) / rows);
+ const first = top + (space - (rows * ch + (rows - 1) * gap)) / 2 + ch / 2;
+ return PLACES.map((p, i) => {
+  const row = Math.floor(i / cols);
+  const inRow = Math.min(cols, PLACES.length - row * cols);
+  return { p, i, cw, ch, x: (i % cols - (inRow - 1) / 2) * (cw + gap), y: first + row * (ch + gap) };
  });
 }
 
@@ -202,12 +230,45 @@ function drive(place){
  const spec = art.body(car.body);
  const itemKind = spec.pickup || 'star';
  const GRAVITY = 1500;
+ const zonesOf = kind => road.zones.filter(z => z.kind === kind);
+ const zoneAt = (kind, px) => road.zones.find(z => z.kind === kind && px >= z.x0 && px < z.x1);
+ const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
- let x = 180, y = road.height(180), vy = 0, speed = 0, tilt = 0, spin = 0, time = 0;
- let camX = 0, camY = 0, stuck = null, tries = 0, finished = false, got = 0, lastPutt = 0, lastDust = 0, moved = false;
+ const me = { x: 180, y: road.height(180), vy: 0, air: false };
+ let speed = 0, tilt = 0, spin = 0, time = 0, boostUntil = 0, susp = 0, suspV = 0, wet = null, onBridge = null;
+ let camX = 0, camY = 0, stuck = null, tries = 0, finished = false, got = 0, lastPutt = 0, lastDust = 0, lastCreak = 0;
  const holds = new Set();
  let keyGo = false;
  const going = () => !stuck && (finished || st.easy || holds.size > 0 || keyGo);
+
+ /* A log bridge sags under whoever is on it */
+ function sag(px, at){
+  const z = zoneAt('bridge', at);
+  if(!z) return 0;
+  const u = (at - z.x0) / (z.x1 - z.x0);
+  return (44 + Math.sin(time * 9) * 7) * Math.sin(Math.PI * u) * Math.max(0, 1 - Math.abs(px - at) / 230);
+ }
+ /* Gravity, hills and jumps for one car. Returns how hard it landed */
+ function ride(r, v, dt){
+  const under = road.height(r.x) - sag(r.x, r.x);
+  r.vy -= GRAVITY * dt;
+  r.y += r.vy * dt;
+  let impact = 0;
+  if(r.y <= under){
+   if(r.air && r.vy < -330) impact = -r.vy;
+   r.y = under;
+   r.vy = dt ? clamp(v * (road.height(r.x) - road.height(r.x - 12)) / 12, -700, 700) : 0;
+  }
+  r.air = r.y - under > 8;
+  return impact;
+ }
+ /* Which way a car leans */
+ function lean(r){
+  if(r.air) return clamp(-r.vy / 40, -16, 16);
+  const ramp = zoneAt('ramp', r.x);
+  if(ramp && r.x < ramp.lip) return -Math.atan2(road.height(r.x) - road.height(r.x - 50), 50) * 57.3;
+  return -Math.atan2(road.height(r.x + 62) - road.height(r.x - 62), 124) * 57.3;
+ }
 
  /* --- Scenery that slides slower than the road --- */
  ctx.setBackdrop((v, l) => {
@@ -218,45 +279,64 @@ function drive(place){
  const TILE = 1600;
  const wave = (h, n) => { let d = `M0 0`; for(let i = 0; i < 2 * n; i++) d += `q${TILE / n / 2} ${-h * (1 + (i % n) % 2 * .5)} ${TILE / n} 0`; return d + `V1500H0Z`; };
  const skyline = Array.from({ length: 2 }, (_, k) => [150, 230, 120, 270, 180, 210, 130, 250].map((h, i) => `<rect x="${k * TILE + i * 200 + 12}" y="${-h}" width="150" height="${h + 40}" rx="8" fill="${place.mid}"/>` + [0, 1, 2].map(r => `<rect x="${k * TILE + i * 200 + 34 + (r * 41 + i * 13) % 84}" y="${-h + 22 + r * 34}" width="16" height="20" rx="3" fill="#FFE28A" opacity=".7"/>`).join('')).join('')).join('');
- const far = G(layers.stage, `<path d="${wave(place.id === 'mountain' ? 420 : 210, 3)}" fill="${place.far}"/>`, 0, 0);
+ const far = G(layers.stage, `<path d="${wave(place.peaks ? 420 : 210, 3)}" fill="${place.far}"/>`, 0, 0);
  const midHills = G(layers.stage, place.night ? skyline + `<rect y="38" width="${TILE * 2}" height="1500" fill="${place.mid}"/>` : `<path d="${wave(130, 4)}" fill="${place.mid}"/>`, 0, 0);
 
  /* --- The road, in chunks so only what is on screen is drawn --- */
  const world = G(layers.stage, '', 0, 0);
  const chunks = [];
  const CHUNK = 700;
- const inside = (px, pad) => road.hazards.some(z => z.kind === 'tunnel' && px > z.x0 - pad && px < z.x1 + pad);
+ const piece = (a, b, html, x = 0, y = 0) => { const node = G(world, html, x, y); chunks.push({ a, b, parts: [node] }); return node; };
+ const inside = (px, pad) => road.zones.some(z => z.kind !== 'mud' && z.kind !== 'ice' && z.kind !== 'boost' && z.kind !== 'climb' && px > z.x0 - pad && px < z.x1 + pad);
  for(let a = -CHUNK; a < road.length + CHUNK * 2; a += CHUNK){
   let back = '';
   for(let i = 0; i < 2; i++){
    const sx = a + 120 + i * 350 + (Math.abs(a) * 7 + i * 91) % 160;
-   if(!inside(sx, 260) && Math.abs(sx - road.finish) > 240) back += `<g transform="translate(${sx} ${-road.height(sx) + 4}) scale(${1.05 + (sx * 3 % 7) / 20})">${art.SCENERY[place.id][Math.abs(Math.round(sx / 35)) % art.SCENERY[place.id].length]}</g>`;
+   if(!inside(sx, 200) && Math.abs(sx - road.finish) > 240) back += `<g transform="translate(${sx} ${-road.ground(sx) + 4}) scale(${1.05 + (sx * 3 % 7) / 20})">${art.SCENERY[place.id][Math.abs(Math.round(sx / 35)) % art.SCENERY[place.id].length]}</g>`;
   }
-  chunks.push({ a, b: a + CHUNK, parts: [G(world, back, 0, 0)] });
+  piece(a, a + CHUNK, back);
  }
- for(const z of road.hazards) if(z.kind === 'tunnel'){
+ for(const z of zonesOf('tunnel')){
   const w = z.x1 - z.x0;
   const hump = place.night ? '#596096' : '#A9BBD3';
-  chunks.push({ a: z.x0 - 200, b: z.x1 + 200, parts: [G(world, `<path d="M-150 10Q-90-300 ${w * .3}-360T${w * .75}-350Q${w + 90}-290 ${w + 150} 10Z" fill="${hump}"/><path d="M0 0V-150Q0-236 86-236H${w - 86}Q${w}-236 ${w}-150V0Z" fill="#141830" stroke="#6B7590" stroke-width="16"/>${Array.from({ length: Math.floor(w / 190) }, (_, i) => `<circle cx="${130 + i * 190}" cy="-196" r="8" fill="#FFE28A" opacity=".55"/>`).join('')}`, z.x0, 0)] });
+  piece(z.x0 - 200, z.x1 + 200, `<path d="M-150 10Q-90-300 ${w * .3}-360T${w * .75}-350Q${w + 90}-290 ${w + 150} 10Z" fill="${hump}"/><path d="M0 0V-150Q0-236 86-236H${w - 86}Q${w}-236 ${w}-150V0Z" fill="#141830" stroke="#6B7590" stroke-width="16"/>${Array.from({ length: Math.floor(w / 190) }, (_, i) => `<circle cx="${130 + i * 190}" cy="-196" r="8" fill="#FFE28A" opacity=".55"/>`).join('')}`, z.x0, 0);
  }
- for(const c of chunks.slice()){
-  if(c.b - c.a !== CHUNK || c.parts.length > 1) continue;
+ for(let a = -CHUNK; a < road.length + CHUNK * 2; a += CHUNK){
+  const b = a + CHUNK;
   let top = '';
-  for(let px = c.a; px <= c.b + 20; px += 20) top += `${top ? 'L' : 'M'}${px} ${(-road.height(px)).toFixed(1)}`;
-  let html = `<path d="${top}V1500H${c.a}Z" fill="${place.ground}"/><path d="${top}" transform="translate(0 72)" fill="none" stroke="${place.deep}" stroke-width="10" opacity=".5"/><path d="${top}" transform="translate(0 13)" fill="none" stroke="${place.road}" stroke-width="30"/><path d="${top}" transform="translate(0 28)" fill="none" stroke="${place.edge}" stroke-width="5"/>`;
-  for(const z of road.hazards){
-   const s = Math.max(z.x0, c.a), e = Math.min(z.kind === 'ice' ? z.x0 + (z.x1 - z.x0) * .46 : z.x1, c.b + 20);
-   if(z.kind === 'tunnel' || s >= e) continue;
+  for(let px = a; px <= b + 20; px += 20) top += `${top ? 'L' : 'M'}${px} ${(-road.ground(px)).toFixed(1)}`;
+  let html = `<path d="${top}V1500H${a}Z" fill="${place.ground}"/><path d="${top}" transform="translate(0 72)" fill="none" stroke="${place.deep}" stroke-width="10" opacity=".5"/><path d="${top}" transform="translate(0 13)" fill="none" stroke="${place.road}" stroke-width="30"/><path d="${top}" transform="translate(0 28)" fill="none" stroke="${place.edge}" stroke-width="5"/>`;
+  for(const z of road.zones){
+   if(z.kind !== 'mud' && z.kind !== 'ice') continue;
+   const from = Math.max(z.x0, a), to = Math.min(z.kind === 'ice' ? z.x0 + (z.x1 - z.x0) * .46 : z.x1, b + 20);
+   if(from >= to) continue;
    let d = '';
-   for(let px = Math.ceil(s / 20) * 20; px <= e; px += 20) d += `${d ? 'L' : 'M'}${px} ${(-road.height(px)).toFixed(1)}`;
+   for(let px = Math.ceil(from / 20) * 20; px <= to; px += 20) d += `${d ? 'L' : 'M'}${px} ${(-road.ground(px)).toFixed(1)}`;
    if(d.includes('L')) html += z.kind === 'mud'
     ? `<path d="${d}" transform="translate(0 9)" fill="none" stroke="#6B4423" stroke-width="30"/><path d="${d}" transform="translate(0 2)" fill="none" stroke="#8F6038" stroke-width="8" stroke-dasharray="46 30" stroke-linecap="round"/>`
     : `<path d="${d}" transform="translate(0 9)" fill="none" stroke="#D3EEFF" stroke-width="30"/><path d="${d}" transform="translate(0 4)" fill="none" stroke="#fff" stroke-width="7" stroke-dasharray="60 34" stroke-linecap="round"/>`;
   }
-  c.front = html;
+  piece(a, b, html);
  }
- chunks.push({ a: road.finish - 130, b: road.finish + 130, parts: [G(world, art.finishSvg, road.finish, 0)] });
- for(const c of chunks) if(c.front) c.parts.push(G(world, c.front, 0, 0));
+
+ for(const z of zonesOf('boost')) piece(z.x0, z.x1, `<rect y="-2" width="${z.x1 - z.x0}" height="22" rx="11" fill="#FF7A2F"/>` + [0, 1, 2, 3].map(i => `<path d="M${28 + i * 56} 1l20 8-20 8" fill="none" stroke="#FFF3A6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`).join(''), z.x0, 0);
+ for(const z of zonesOf('ramp')){
+  const w = z.lip - z.x0;
+  let top = '';
+  for(let i = 0; i <= 12; i++) top += `L${(w * i / 12).toFixed(1)} ${(-road.height(z.x0 + w * i / 12 - (i === 12 ? .1 : 0))).toFixed(1)}`;
+  piece(z.x0, z.lip + 40, `<path d="M0 0${top}V0Z" fill="#C98A4B" stroke="#7A4E2B" stroke-width="6" stroke-linejoin="round"/>` + [.45, .65, .85].map(u => `<path d="M${w * u} 0V${-road.height(z.x0 + w * u) + 8}" stroke="#7A4E2B" stroke-width="6"/>`).join('') + `<path d="M${w} ${-z.h - 4}V0" stroke="#FFCF33" stroke-width="10"/>`, z.x0, 0);
+ }
+ for(const z of zonesOf('creek')) piece(z.x0, z.x1, `<path d="M0-4H${z.x1 - z.x0}L${z.x1 - z.x0 - 40} 74H40Z" fill="#2E8FD0"/>`, z.x0, 0);
+ const bridges = zonesOf('bridge').map(z => {
+  const w = z.x1 - z.x0;
+  const posts = [0, w].map(px => `<path d="M${px} 20V-64" stroke="#7A4E2B" stroke-width="16" stroke-linecap="round"/>`).join('');
+  piece(z.x0 - 40, z.x1 + 40, `<path d="M0-4L40 210H${w - 40}L${w}-4Z" fill="#7A5B45"/><path d="M28 150H${w - 28}L${w - 40} 210H40Z" fill="#3E9BD8"/><path d="M80 176h60M${w * .45} 188h70M${w - 170} 172h60" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".6"/>${posts}`, z.x0, 0);
+  const deck = piece(z.x0 - 40, z.x1 + 40, '');
+  const n = Math.round(w / 46);
+  const logs = Array.from({ length: n + 1 }, (_, i) => ({ x: z.x0 + i * w / n, node: G(deck, '<rect x="-20" y="-3" width="40" height="24" rx="11" fill="#B07A45" stroke="#7A4E2B" stroke-width="4"/>', 0, 0) }));
+  return { z, logs };
+ });
+ piece(road.finish - 130, road.finish + 130, art.finishSvg, road.finish, 0);
 
  const items = road.items.map(px => ({ x: px, node: G(world, `<g class="${itemKind === 'bin' ? '' : 'bob'}">${art.itemSvg(itemKind)}</g>`, px, -road.height(px) + 2), done: false }));
 
@@ -266,9 +346,12 @@ function drive(place){
   const o = { node, c, scale, wheels: [] };
   o.draw = () => {
    node.innerHTML = '';
-   o.beam = G(node, '<path d="M0-8L330-74V66L0 10Z" fill="#FFF3A6" opacity=".38"/>', art.body(c.body).lamp[0] + 6, art.body(c.body).lamp[1] - art.wheel(c.wheels).r);
+   const b = art.body(c.body), r = art.wheel(c.wheels).r;
+   o.beam = G(node, '<path d="M0-8L330-74V66L0 10Z" fill="#FFF3A6" opacity=".38"/>', b.lamp[0] + 6, b.lamp[1] - r);
    o.beam.style.display = 'none';
-   G(node, art.bodySvg(c, who), 0, 0);
+   o.flame = G(node, '<g class="pulse"><path d="M6-13Q-70 0 6 13Q-10 0 6-13Z" fill="#FF7A2F"/><path d="M6-7Q-36 0 6 7Z" fill="#FFCF33"/></g>', b.rear - 40, -30 - r);
+   o.flame.style.display = 'none';
+   o.body = G(node, art.bodySvg(c, who), 0, 0);
    o.wheels = art.wheelSpots(c).map(([wx, wy]) => ({ x: wx, y: wy, node: G(node, art.wheelSvg(c.wheels), wx, wy) }));
   };
   o.draw();
@@ -279,12 +362,12 @@ function drive(place){
   return o;
  }
  const friends = [
-  { who: 'bunny', c: { body: 'car', wheels: 'big', color: '#F0709B', extras: ['lights'] }, gap: 250, x: 430, spin: 0 },
-  { who: 'frog', c: { body: 'jeep', wheels: 'big', color: '#3FA34D', extras: ['lights'] }, gap: -270, x: 20, spin: 0 }
+  { who: 'bunny', c: { body: 'car', wheels: 'big', color: '#F0709B', extras: ['lights'] }, gap: 250, x: 430 },
+  { who: 'frog', c: { body: 'jeep', wheels: 'big', color: '#3FA34D', extras: ['lights'] }, gap: -270, x: 20 }
  ];
- for(const f of friends) f.car = makeCar(f.c, f.who, .6);
+ for(const f of friends){ Object.assign(f, { spin: 0, y: road.height(f.x), vy: 0, air: false }); f.car = makeCar(f.c, f.who, .6); }
  const mine = makeCar(car, 'bear', .86);
- const dust = Array.from({ length: 10 }, () => ({ node: G(world, '<circle r="10"/>', 0, 0), age: 9 }));
+ const dust = Array.from({ length: 16 }, () => ({ node: G(world, '<circle r="10"/>', 0, 0), age: 9 }));
  for(const d of dust) d.node.setAttribute('opacity', 0);
  let dustNext = 0;
  function puff(px, py, color, up){
@@ -292,6 +375,17 @@ function drive(place){
   Object.assign(d, { x: px, y: py, vx: -60 - Math.random() * 60, vy: -up - Math.random() * up, age: 0 });
   d.node.firstChild.setAttribute('fill', color);
  }
+
+ /* Water and snow piles go in front of the cars */
+ for(const z of zonesOf('creek')){
+  const w = z.x1 - z.x0;
+  let waves = '';
+  for(let i = 0; i < Math.floor((w - 40) / 60); i++) waves += 'q15-10 30 0t30 0';
+  const end = 20 + Math.floor((w - 40) / 60) * 60;
+  piece(z.x0, z.x1, `<path d="M20-20${waves}L${end - 14} 66H34Z" fill="#4CB5F5" opacity=".78"/><path d="M20-20${waves}" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>` +
+   [0, w].map(px => `<ellipse cx="${px}" cy="6" rx="34" ry="17" fill="#9AA5B8" stroke="#6E7A94" stroke-width="4"/>`).join(''), z.x0, 0);
+ }
+ const drifts = zonesOf('drift').map(z => ({ z, gone: false, node: piece(z.x0 - 40, z.x1 + 40, `<path d="M-44 10C10 0 34-128 100-128S196 0 248 10Z" fill="#fff" stroke="#7FA9D8" stroke-width="7" stroke-linejoin="round"/><path d="M112-124C150-110 170-30 236 8H150C166-40 146-100 112-124Z" fill="#CFE2F7"/><g fill="#fff" stroke="#7FA9D8" stroke-width="5"><circle cx="-24" cy="-6" r="17"/><circle cx="6" cy="0" r="12"/><circle cx="214" cy="-4" r="15"/></g><path d="M62-62l14 14M76-62l-14 14M118-34l12 12M130-34l-12 12M84-100l10 10M94-100l-10 10" stroke="#9FC0E4" stroke-width="5" stroke-linecap="round"/>`, z.x0, 0) }));
 
  /* --- Buttons and counter --- */
  const hud = G(layers.stage, '', 0, 0);
@@ -303,7 +397,7 @@ function drive(place){
   hud.innerHTML = '';
   counter = G(hud, '', 0, top + (wide ? 46 : v.k < .7 ? 150 : 60));
   drawCount();
-  button(hud, `<circle cy="6" r="58" fill="#1E3266" opacity=".35"/><circle r="58" fill="#FFCF33" stroke="#fff" stroke-width="6"/><path d="M-30-9H-14L10-27V27L-14 9H-30Z" fill="${art.INK}"/><path d="M21-14Q29 0 21 14M31-24Q46 0 31 24" stroke="${art.INK}" stroke-width="6" fill="none" stroke-linecap="round"/>`, -v.W / 2 + 92, bottom - 92, 1, () => honk(car.body)).btnDebounce = 350;
+  button(hud, `<circle cy="6" r="58" fill="#1E3266" opacity=".35"/><circle r="58" fill="#FFCF33" stroke="#fff" stroke-width="6"/><path d="M-30-9H-14L10-27V27L-14 9H-30Z" fill="${art.INK}"/><path d="M21-14Q29 0 21 14M31-24Q46 0 31 24" stroke="${art.INK}" stroke-width="6" fill="none" stroke-linecap="round"/>`, -v.W / 2 + 92, bottom - 92, 1, () => honk(car)).btnDebounce = 350;
   pedal = st.easy ? null : G(hud, `<circle cy="7" r="76" fill="#1E3266" opacity=".35"/><circle r="76" fill="#3FA34D" stroke="#fff" stroke-width="7"/>${text('GO', 50, '#fff', 18)}`, v.W / 2 - 112, bottom - 108);
   showHud(!stuck && !finished);
  }
@@ -315,6 +409,8 @@ function drive(place){
  const home = () => -view.W * (view.W >= 860 ? .2 : .16);
 
  /* --- Stuck: Bear asks, she picks a part --- */
+ const PART_TAB = id => id === 'big' || id === 'snow' ? 'wheels' : 'extras';
+ const PART_NAME = { big: 'BIG', snow: 'SNOW', lights: 'LIGHTS', floats: 'FLOATS', rocket: 'ROCKET', plow: 'PLOW' };
  function getStuck(z){
   stuck = z;
   tries = 0;
@@ -323,21 +419,25 @@ function drive(place){
   showHud(false);
   if(screenCfg) screenCfg.say = z.ask;
   ctx.say(z.ask);
-  later(700, () => { if(stuck === z) showParts(false); });
+  /* the right part and two others, in a mixed-up order */
+  const turn = Math.floor(me.x);
+  const wrong = Object.keys(PART_NAME).filter(id => id !== z.need);
+  const mixed = wrong.map((_, i) => wrong[(i + turn) % wrong.length]);
+  const picks = mixed.filter(id => !hasPart(car, id)).concat(mixed.filter(id => hasPart(car, id))).slice(0, 2); // parts not on the car yet come first
+  picks.splice(turn % 3, 0, z.need);
+  z.picks = picks;
+  later(700, () => { if(stuck === z) showParts(); });
  }
  function later(ms, f){ ctx.later(f, ms); }
  function showParts(){
   const z = stuck;
-  const ids = ['big', 'snow', 'lights'];
-  const shift = Math.floor(x) % 3;
-  const order = ids.map((_, i) => ids[(i + shift) % 3]);
-  const kind = id => id === 'lights' ? 'extras' : 'wheels';
+  const order = z.picks;
   const hintOn = () => tries > 0 || st.easy;
-  const buttons = ctx.setTray(order, { art: id => `<g class="${hintOn() && id === z.need ? 'pulse' : ''}">${art.partSvg(kind(id), id, car)}</g>` });
+  const buttons = ctx.setTray(order, { art: id => `<g class="${hintOn() && id === z.need ? 'pulse' : ''}">${art.partSvg(PART_TAB(id), id, car)}</g>` });
   buttons.forEach((g, i) => {
    const id = order[i];
    if(hintOn() && id === z.need) g.insertAdjacentHTML('afterbegin', '<circle class="pulse" r="70" fill="#FFCF33"/>');
-   if(labels()) g.insertAdjacentHTML('beforeend', `<g transform="translate(0 66)">${pill(96, 28, '#fff', '#34508F')}${text({ big: 'BIG', snow: 'SNOW', lights: 'LIGHTS' }[id], 16, '#34508F', 6)}</g>`);
+   if(labels()) g.insertAdjacentHTML('beforeend', `<g transform="translate(0 66)">${pill(96, 28, '#fff', '#34508F')}${text(PART_NAME[id], 16, '#34508F', 6)}</g>`);
    g.btn = () => {
     if(stuck !== z) return;
     if(id === z.need) return fixIt(id);
@@ -350,8 +450,8 @@ function drive(place){
   ctx.idle();
  }
  function fixIt(id){
-  if(id === 'lights') car.extras = car.extras.concat('lights');
-  else car.wheels = id;
+  if(PART_TAB(id) === 'wheels') car.wheels = id;
+  else car.extras = car.extras.concat(id);
   mine.draw();
   layers.tray.innerHTML = '';
   tone(330, .08, 'square', .09); tone(495, .1, 'square', .09, .1); tone(660, .16, 'square', .09, .2);
@@ -373,7 +473,7 @@ function drive(place){
   const n = it.node, from = n.p, t0 = time;
   it.anim = () => {
    const u = Math.min(1, (time - t0) / .45);
-   put(n, from.x + (x - from.x) * u, from.y - 130 * Math.sin(Math.PI * u) , 1 - u * .8, itemKind === 'bin' ? -100 * u : 0);
+   put(n, from.x + (me.x - from.x) * u, from.y - 130 * Math.sin(Math.PI * u) , 1 - u * .8, itemKind === 'bin' ? -100 * u : 0);
    if(u >= 1){ n.remove(); it.anim = null; }
   };
  }
@@ -381,89 +481,136 @@ function drive(place){
  function arrive(){
   finished = true;
   showHud(false);
+  const first = !st.stages[place.id];
   st.cups++;
-  st.done[place.id]++;
+  st.stages[place.id]++;
+  const prize = EXTRAS.find(e => e.id === place.reward);
+  if(first && (prize.id === 'horn' || prize.id === 'crown')){ // just for fun, so it goes straight on; the others she chooses
+   const mineNow = st.cars[st.slot];
+   if(!mineNow.extras.includes(prize.id)) mineNow.extras = EXTRAS.map(e => e.id).filter(id => id === prize.id || mineNow.extras.includes(id));
+  }
   save();
   if(Playroom.progress) Playroom.progress.unlock('zoom:cup', { count: st.cups });
   Playroom.audio.snd.yay();
   ctx.burst(home() + 120, base() - 190, ['#FFCF33', '#F0507E', '#6CBF5B', '#4CB5F5', '#fff'], 26);
-  ctx.say('finish');
-  later(3300, () => {
+  if(place.rally) [600, 1300].forEach((ms, i) => later(ms, () => { if(screen === 'drive') ctx.burst((i ? 1 : -1) * view.W * .25, base() - 260, ['#FFCF33', '#F0507E', '#6CBF5B', '#4CB5F5', '#fff'], 24); }));
+  if(first){
+   const { safeTop } = edges();
+   G(layers.stage, `<g class="pop"><circle r="104" fill="#fff" stroke="#FFCF33" stroke-width="11"/><g transform="scale(1.6)">${art.partSvg('extras', prize.id, car)}</g></g>`, 0, safeTop + 190);
+   ctx.say('won_' + prize.id);
+  }else ctx.say('finish');
+  later(first ? 4600 : 3300, () => {
    if(screen !== 'drive') return;
    stopDriving();
    screen = 'card';
    ctx.setScreen({ layout(){}, hint: () => null });
    ctx.setNav('home', garage);
-   Playroom.rewards.renderStarCard(ctx, { theme: 'zoom', title: 'ZOOM CUP!', countText: `Total Cups: ${st.cups}`, primaryLabel: 'DRIVE AGAIN!', accent: '#E5432D', onPrimary: places });
+   const more = first && PLACES.indexOf(place) < PLACES.length - 1;
+   Playroom.rewards.renderStarCard(ctx, { theme: 'zoom', title: 'ZOOM CUP!', countText: first ? `New: ${prize.label}!` : `Total Cups: ${st.cups}`, primaryLabel: more ? 'NEXT ROAD!' : 'DRIVE AGAIN!', accent: '#E5432D', onPrimary: places });
   });
  }
 
  function tick(dt){
   time += dt;
   const go = going();
-  const slope = (road.height(x + 20) - road.height(x - 20)) / 40;
-  const max = finished ? (x < road.finish + 150 ? 240 : 0) : st.easy ? 290 : spec.max;
+  if(zoneAt('boost', me.x) && !me.air){
+   if(boostUntil <= time){ tone(300, .5, 'sawtooth', .06, 0, 900); Playroom.audio.snd.swish(); }
+   boostUntil = time + 1.1;
+  }
+  const climb = zoneAt('climb', me.x);
+  const rocket = car.extras.includes('rocket');
+  const blasting = rocket && go && !finished && (time < boostUntil || (climb && me.x < climb.x0 + (climb.x1 - climb.x0) * .42));
+  const fast = time < boostUntil || blasting;
+  const slope = me.air ? 0 : clamp((road.height(me.x) - road.height(me.x - 24)) / 24, -1, 1);
+  const max = finished ? (me.x < road.finish + 150 ? 240 : 0) : (st.easy ? 290 : spec.max) * (fast ? 1.4 : 1);
   if(go && max){
-   speed += (max - speed) * 1.5 * dt - slope * 330 * dt;
+   speed += (max - speed) * (fast ? 4 : 1.5) * dt - (blasting ? 0 : slope * 330 * dt);
    speed = Math.max(speed, Math.min(110, max));
-   moved = true;
-  }else{
+  }else if(!me.air){
    speed -= (speed * 1.3 + 50) * dt;
    if(slope < 0 && speed > 30) speed -= slope * 200 * dt;
   }
-  speed = Math.max(0, Math.min(speed, spec.max * 1.25));
+  speed = clamp(speed, 0, spec.max * 1.5);
   if(finished && !max) speed = Math.max(0, speed - 420 * dt);
 
   /* Tricky road: without the right part, the car gently stops */
-  const z = road.hazards.find(h => x >= h.stop && x < h.x1 && !hasPart(car, h.need));
+  const z = road.hazards.find(h => me.x >= h.stop && me.x < h.x1 && !hasPart(car, h.need));
   let sink = 0;
   if(z){
-   if(!stuck && x < h0(z) + 60){ speed = 0; getStuck(z); }
+   if(!stuck && me.x < z.stop + 60){ speed = 0; getStuck(z); }
    if(stuck){
     speed = 0;
-    spin += (z.kind === 'tunnel' || time % 1.6 > .8 ? 0 : 900) * dt;
+    spin += (z.kind === 'tunnel' || z.kind === 'creek' || time % 1.6 > .8 ? 0 : 900) * dt;
     if(z.kind === 'mud') sink = 14;
    }
   }
-  x += speed * dt;
-  if(stuck && stuck.kind === 'ice') x = Math.max(stuck.stop, x);
+  me.x += speed * dt;
 
-  const ground = road.height(x);
-  const before = y;
-  vy -= GRAVITY * dt;
-  y += vy * dt;
-  if(y <= ground){
-   if(vy < -520) tone(90, .12, 'sine', .22, 0, 60);
-   y = ground;
-   vy = dt ? Math.max(-700, Math.min(700, speed * slope)) : 0;
+  const impact = ride(me, speed, dt);
+  if(impact){ tone(90, .12, 'sine', .22, 0, 60); suspV = Math.min(230, impact * .4); for(let i = 0; i < 4; i++) puff(me.x - 60 + i * 40, -me.y - 4, '#E8E2D4', 60); }
+  suspV += (-220 * susp - 15 * suspV) * dt;
+  susp += suspV * dt;
+  put(mine.body, 0, susp);
+
+  /* Water: the floats bob */
+  const creek = zoneAt('creek', me.x);
+  if(creek && creek !== wet) Playroom.audio.snd.splash();
+  wet = creek;
+  /* Bridge: it creaks and wobbles */
+  const bridge = zoneAt('bridge', me.x);
+  if(bridge && bridge !== onBridge && !finished) ctx.say('bridge');
+  onBridge = bridge;
+  if(bridge && speed > 60 && time - lastCreak > .34){ lastCreak = time; tone(150 + (lastCreak * 97 % 60), .1, 'triangle', .1, 0, 100); }
+  /* Snow piles: the plow bursts through */
+  for(const d of drifts){
+   if(d.gone || !car.extras.includes('plow') || me.x + 130 < d.z.x0) continue;
+   d.gone = true;
+   d.node.remove();
+   Playroom.audio.snd.splash();
+   tone(120, .3, 'sine', .22, 0, 60);
+   ctx.burst(d.z.x0 + 100 - camX, base() + camY - 70, ['#fff', '#DCEBFB', '#9FC0E4'], 30);
+   for(let i = 0; i < 8; i++) puff(d.z.x0 + i * 24, -20 - (i % 3) * 25, '#fff', 180);
   }
-  const air = y - ground > 8;
-  const wb = 62;
-  const want = air ? Math.max(-14, Math.min(14, -vy / 40)) : -Math.atan2(road.height(x + wb) - road.height(x - wb), wb * 2) * 57.3;
-  tilt += (want - tilt) * Math.min(1, dt * (air ? 4 : 14));
+
+  tilt += (lean(me) - tilt) * Math.min(1, dt * (me.air ? 4 : 14));
   spin += speed * dt / (art.wheel(car.wheels).r * .86) * 57.3;
-  const shake = go && !air && !stuck ? Math.sin(time * 42) * 1.1 : stuck && sink ? Math.sin(time * 30) * 1.5 : 0;
-  mine.place(x, -y + 6 + sink + shake, tilt, spin);
-  const dark = place.night || road.hazards.some(h => h.kind === 'tunnel' && x > h.x0 - 180 && x < h.x1);
+  const shake = go && !me.air && !stuck && !creek ? Math.sin(time * 42) * 1.1 : sink ? Math.sin(time * 30) * 1.5 : 0;
+  const bob = creek ? Math.sin(time * 6) * 4 - 5 : 0;
+  mine.place(me.x, -me.y + 6 + sink + shake + bob, tilt, spin);
+  mine.flame.style.display = blasting ? '' : 'none';
+  const dark = place.night || road.hazards.some(h => h.kind === 'tunnel' && me.x > h.x0 - 180 && me.x < h.x1);
   mine.beam.style.display = dark && car.extras.includes('lights') ? '' : 'none';
 
   for(const f of friends){
-   const goal = Math.min(road.finish + (f.gap > 0 ? 330 : 40), x + f.gap + Math.sin(time * .5 + f.gap) * 90);
+   let goal = Math.min(road.finish + (f.gap > 0 ? 330 : 40), me.x + f.gap + Math.sin(time * .5 + f.gap) * 90);
+   /* a friend never waits inside a snow pile: it goes right over */
+   for(const d of drifts) if(!d.gone && goal > d.z.x0 - 110 && goal < d.z.x1 + 160) goal = d.z.x1 + 160;
    const dx = Math.max(0, Math.min(520 * dt, (goal - f.x) * Math.min(1, dt * 1.8)));
    f.x += dx;
    f.spin += dx / 26 * 57.3;
-   f.car.place(f.x, -road.height(f.x) - 9, -Math.atan2(road.height(f.x + 45) - road.height(f.x - 45), 90) * 57.3, f.spin);
+   ride(f, dt ? dx / dt : 0, dt);
+   const pile = drifts.find(d => !d.gone && f.x > d.z.x0 - 110 && f.x < d.z.x1 + 110);
+   const hop = pile ? Math.sin(Math.PI * (f.x - pile.z.x0 + 110) / (pile.z.x1 - pile.z.x0 + 220)) * 170 : 0; // friends hop right over
+   f.car.place(f.x, -f.y - 9 - hop, lean(f), f.spin);
+  }
+
+  for(const b of bridges){
+   for(const log of b.logs){
+    const dip = Math.max(sag(log.x, me.x), ...friends.map(f => sag(log.x, f.x) * .6));
+    put(log.node, log.x, dip);
+   }
   }
 
   for(const it of items){
    if(it.anim) it.anim();
-   else if(!it.done && x + 70 > it.x && x - 60 < it.x && y - road.height(it.x) < 90) collect(it);
+   else if(!it.done && me.x + 70 > it.x && me.x - 60 < it.x && me.y - road.height(it.x) < 110) collect(it);
   }
 
-  if(go && !air && time - lastPutt > .13){ lastPutt = time; tone(62 + speed * .13, .09, 'triangle', .07); }
-  if(time - lastDust > .1 && ((go && speed > 60 && !air) || sink)){
+  if(go && !me.air && time - lastPutt > .13){ lastPutt = time; tone(62 + speed * .13, .09, 'triangle', .07); }
+  if(time - lastDust > (fast ? .05 : .1) && ((go && speed > 60 && !me.air) || sink)){
    lastDust = time;
-   puff(x - 100, -y - 6, sink || (z && z.kind === 'mud') || road.hazards.some(h => h.kind === 'mud' && x > h.x0 && x < h.x1) ? '#7A5028' : place.id === 'mountain' ? '#fff' : '#E8E2D4', sink ? 130 : 45);
+   const color = creek ? '#BDE7FA' : sink || zoneAt('mud', me.x) ? '#7A5028' : fast ? '#FFF3A6' : place.id === 'snow' ? '#fff' : '#E8E2D4';
+   puff(me.x - 100, -me.y - (creek ? 24 : 6), color, sink ? 130 : creek ? 110 : 45);
   }
   for(const d of dust){
    if(d.age > .6) continue;
@@ -471,11 +618,11 @@ function drive(place){
    put(d.node, d.x, d.y, .7 + d.age * 2);
    d.node.setAttribute('opacity', Math.max(0, .75 - d.age * 1.25).toFixed(2));
   }
-  if(!finished && x > road.finish) arrive();
+  if(!finished && me.x > road.finish) arrive();
 
   /* Camera */
-  camX = x - home();
-  camY += ((y > 40 ? (y - 40) * .7 : 0) - camY) * Math.min(1, dt * 5);
+  camX = me.x - home();
+  camY += ((me.y > 40 ? (me.y - 40) * .7 : 0) - camY) * Math.min(1, dt * 5);
   const by = base() + camY;
   put(world, -camX, by);
   put(far, -view.W / 2 - ((camX * .12) % TILE + TILE) % TILE, by - 40);
@@ -487,11 +634,10 @@ function drive(place){
   }
   if(pedal) put(pedal, pedal.p.x, pedal.p.y, holds.size || keyGo ? .9 : 1);
  }
- const h0 = z => z.stop;
 
  screenCfg = {
   say: st.easy ? 'easy' : 'drive',
-  down(p, id){ if(finished || stuck) return; if(st.easy) honk(car.body); else holds.add(id); },
+  down(p, id){ if(finished || stuck) return; if(st.easy) honk(car); else holds.add(id); },
   up(p, id){ holds.delete(id); },
   layout: drawHud,
   hint(){
@@ -518,7 +664,7 @@ function drive(place){
   rafId = requestAnimationFrame(step);
   tick(dt);
  });
- ctx.say(st.easy ? 'easy' : 'drive');
+ ctx.say(place.rally ? 'rally' : st.easy ? 'easy' : 'drive');
  ctx.idle();
 }
 
