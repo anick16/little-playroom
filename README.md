@@ -31,7 +31,7 @@ Installing it on your home screen gives you a full-screen app icon that works of
 ## Included Games
 
 - **Bunny Hop** — Run, hop, and glide through Meadow, Beach, and Snow to collect Bear's party invitations, find hidden golden acorns and surprise boxes, and build your own levels.
-- **Build & Zoom** — Build one of six vehicles (car, jeep, pickup, race car, garbage truck, fire truck) from wheels, extras and paint, then drive the Muddy Farm, Snowy Mountain or City at Night. Mud, snow and dark tunnels each need a different part, and the car waits kindly while you swap it. Has a mode where the car drives itself for little ones.
+- **Build & Zoom** — Build one of six vehicles (car, jeep, pickup, race car, garbage truck, fire truck) from wheels, extras and paint, then drive five roads that open one after another: Backyard Hills, Muddy Creek, Timber Ridge, Snowy Pass and the Night Rally, with jumps, boost pads and wobbly bridges. Mud, water, steep hills, ice, snow piles and dark tunnels each need a different part, and the car waits kindly while you swap it. Finishing a road wins a new part for the garage. Has a mode where the car drives itself for little ones.
 - **Number Train** — Couple numbered freight cars with Bear to hit target sums, practice making 10/20 on a visual ten-frame, and solve equation tickets (ages 5–7).
 - **Lily-Pad Hop** — Leap Frog forward (`+`), backward (`−`), and skip-count (`2s`, `5s`, `10s`) along a numbered pond to catch golden dragonflies and glowing fireflies (ages 5–7).
 - **Playroom Clock** — Learn to tell time with color-coded analog and digital clocks, drag or tap the hour and minute hands for O'Clock, Half & Quarter, and Read the Clock rounds alongside Bear, Bunny, and Frog's daily routines (ages 5–7).

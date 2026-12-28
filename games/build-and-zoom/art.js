@@ -57,7 +57,12 @@ const EXTRA_ART = {
   const [x, y, w] = b.roof || (b.id === 'race' ? [-60, -48, 40] : [-50, -122, 90]);
   return `<g transform="translate(${x} ${y})"><path d="M${-w / 2}-3H${w / 2}" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>${rect(-w * .36, -30, w * .42, 24, 5, '#C98A4B', line)}${rect(w * .1, -24, w * .28, 18, 5, '#6FC3E8', line)}</g>`;
  },
- flag: b => `<g transform="translate(${b.pole[0]} ${b.pole[1]})"><path d="M0 4V-74" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M0-74L-44-60 0-44Z" fill="#FFCF33" ${line}/></g>`
+ flag: b => `<g transform="translate(${b.pole[0]} ${b.pole[1]})"><path d="M0 4V-74" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M0-74L-44-60 0-44Z" fill="#FFCF33" ${line}/></g>`,
+ horn: b => `<g transform="translate(${b.horn[0]} ${b.horn[1]})"><path d="M-22-7H0L24-20V6L0-7" fill="#FFCF33" ${line}/><circle cx="-23" cy="-7" r="8" fill="#E5432D" ${line}/><path d="M-6-7V3" stroke="${INK}" stroke-width="5"/></g>`,
+ floats: b => `${rect(b.rear - 6, -4, b.front - b.rear + 12, 26, 13, '#FF9A3C', line)}${Array.from({ length: 5 }, (_, i) => rect(b.rear + 16 + i * (b.front - b.rear - 50) / 4, -2, 20, 22, 4, '#fff')).join('')}`,
+ rocket: b => `<g transform="translate(${b.rear} -30)"><path d="M-30-15H26Q48 0 26 15H-30Z" fill="#D5DCE8" ${line}/><path d="M26-15Q48 0 26 15Z" fill="#E5432D" ${line}/><path d="M-30-15L-42-27H-16L-6-15ZM-30 15L-42 27H-16L-6 15Z" fill="#E5432D" ${line}/></g>`,
+ plow: b => `<g transform="translate(${b.front} 0)"><path d="M-14-6H8" stroke="${INK}" stroke-width="8"/><path d="M4-40Q36-30 34 20L50 24H8Q20-12-2-34Z" fill="#FFCF33" ${line}/></g>`,
+ crown: b => `<g transform="translate(${b.crown[0]} ${b.crown[1]})"><path d="M-24 0L-29-34-12-19 0-42 12-19 29-34 24 0Z" fill="#FFD93D" stroke="#C98A00" stroke-width="4" stroke-linejoin="round"/><circle cy="-10" r="5" fill="#E5432D"/></g>`
 };
 
 function wheelSvg(id){
@@ -73,9 +78,8 @@ function bodySvg(car, who = 'bear'){
  const b = body(car.body);
  const r = wheel(car.wheels).r;
  const arches = b.wheels.map(x => `<path d="M${x - r - 5} 11A${r + 5} ${r + 5} 0 0 1 ${x + r + 5} 11Z" fill="${INK}"/>`).join('');
- const under = car.extras.includes('flag') ? EXTRA_ART.flag(b) : '';
- const over = ['rack', 'lights'].filter(e => car.extras.includes(e)).map(e => EXTRA_ART[e](b)).join('');
- return `<g transform="translate(0 ${-r})">${under}${BODY_ART[car.body](car.color, driverSvg(b.cab, who))}${over}${arches}</g>`;
+ const some = ids => ids.filter(e => car.extras.includes(e)).map(e => EXTRA_ART[e](b)).join('');
+ return `<g transform="translate(0 ${-r})">${some(['flag', 'rocket'])}${BODY_ART[car.body](car.color, driverSvg(b.cab, who))}${some(['rack', 'lights', 'horn', 'crown'])}${arches}${some(['plow', 'floats'])}</g>`;
 }
 
 const wheelSpots = car => body(car.body).wheels.map(x => [x, -wheel(car.wheels).r]);
@@ -90,13 +94,24 @@ function partSvg(kind, id, car){
  if(kind === 'color') return `<circle r="38" fill="${id}" stroke="#fff" stroke-width="5"/><path d="M-22-14Q-14-28 2-27" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".7"/>`;
  if(id === 'lights') return `<path d="M-2-16L46-34V34L-2 16Z" fill="#FFE875" opacity=".75"/><circle cx="-12" r="24" fill="#FFF3A6" ${line}/><path d="M-36-16V16" stroke="${INK}" stroke-width="10" stroke-linecap="round"/>`;
  if(id === 'rack') return `<path d="M-42 20H42M-34 20V32M34 20V32" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>${rect(-34, -18, 38, 34, 6, '#C98A4B', line)}${rect(8, -8, 26, 24, 5, '#6FC3E8', line)}`;
+ if(id === 'horn') return `<path d="M-30-10H-2L32-30V26L-2 6H-30Z" fill="#FFCF33" ${line}/><circle cx="-32" cy="-2" r="11" fill="#E5432D" ${line}/><path d="M38-18Q48-2 38 14" stroke="${INK}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+ if(id === 'floats') return `<circle r="30" fill="none" stroke="#FF9A3C" stroke-width="20"/><circle r="30" fill="none" stroke="#fff" stroke-width="20" stroke-dasharray="23.5 23.6"/><circle r="40" fill="none" stroke="${INK}" stroke-width="3.5"/><circle r="20" fill="none" stroke="${INK}" stroke-width="3.5"/>`;
+ if(id === 'rocket') return `<g transform="rotate(-35) scale(1.05)"><path d="M-30-6Q-52 0-30 6Z" fill="#FFCF33"/><path d="M-24-16H20Q46 0 20 16H-24Z" fill="#D5DCE8" ${line}/><path d="M20-16Q46 0 20 16Z" fill="#E5432D" ${line}/><path d="M-24-16L-34-30H-10L0-16ZM-24 16L-34 30H-10L0 16Z" fill="#E5432D" ${line}/><circle cx="2" r="7" fill="${GLASS}" ${line}/></g>`;
+ if(id === 'plow') return `<path d="M-30-30Q20-20 16 24L40 32H-24Q-2-6-40-22Z" fill="#FFCF33" ${line}/><circle cx="30" cy="6" r="6" fill="#9FD0F5"/><circle cx="40" cy="-10" r="4" fill="#9FD0F5"/>`;
+ if(id === 'crown') return `<path d="M-32 22L-39-22-17-4 0-34 17-4 39-22 32 22Z" fill="#FFD93D" stroke="#C98A00" stroke-width="5" stroke-linejoin="round"/><circle cy="7" r="7" fill="#E5432D"/>`;
  return `<path d="M-14 38V-36" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M-14-36L36-18-14 2Z" fill="#FFCF33" ${line}/>`;
 }
 
 const hazardSvg = kind => ({
  mud: `<circle r="24" fill="#8A5A34"/><path d="M-15 6Q-8-6 0 4T15 2" stroke="#5E3A1E" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="8" cy="-10" r="3.5" fill="#5E3A1E"/>`,
  ice: `<circle r="24" fill="#BFE6FF"/><path d="M0-14V14M-12-7L12 7M12-7L-12 7" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`,
- tunnel: `<circle r="24" fill="#8995AB"/><path d="M-14 13V0A14 14 0 0 1 14 0V13Z" fill="#1A1F38"/>`
+ tunnel: `<circle r="24" fill="#8995AB"/><path d="M-14 13V0A14 14 0 0 1 14 0V13Z" fill="#1A1F38"/>`,
+ creek: `<circle r="24" fill="#4CB5F5"/><path d="M-16-3Q-8-12 0-3T16-3M-16 10Q-8 1 0 10T16 10" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+ climb: `<circle r="24" fill="#5E9E5A"/><path d="M-17 14L2-15 18 14Z" fill="#A9825C" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`,
+ bridge: `<circle r="24" fill="#6FC3E8"/><path d="M-20-3Q0 11 20-3" stroke="#8A5A34" stroke-width="8" fill="none" stroke-dasharray="7 3"/><path d="M-19-13V2M19-13V2" stroke="#8A5A34" stroke-width="5" stroke-linecap="round"/>`,
+ drift: `<circle r="24" fill="#8FB4DD"/><path d="M-18 12Q-14-6-4-2 0-16 10-7 20-6 19 12Z" fill="#fff"/>`,
+ ramp: `<circle r="24" fill="#8CCB6E"/><path d="M-17 12L14-10V12Z" fill="#C98A4B" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`,
+ friends: `<circle r="24" fill="#FFCF33"/><g fill="#fff" stroke="#C98A00" stroke-width="2.5"><circle cx="-10" cy="5" r="8"/><circle cx="10" cy="5" r="8"/><circle cy="-8" r="9"/></g>`
 }[kind]);
 
 function starPath(r, fill, stroke){
@@ -117,19 +132,25 @@ const itemSvg = kind => ({
 
 /* Roadside scenery */
 const tree = c => `<path d="M-7 0V-46H7V0Z" fill="#8A5A34"/><circle cy="-82" r="44" fill="${c}"/><circle cx="-24" cy="-64" r="26" fill="${c}"/><circle cx="26" cy="-62" r="25" fill="${c}"/>`;
+const flowers = `<path d="M-30 0V-24M0 0V-34M30 0V-22" stroke="#4DAF4F" stroke-width="6" stroke-linecap="round"/><circle cx="-30" cy="-30" r="11" fill="#FF79B0"/><circle cy="-40" r="13" fill="#FFCF33"/><circle cx="30" cy="-28" r="11" fill="#A471F5"/>`;
+const house = `<path d="M-60 0V-70H60V0Z" fill="#FFE0A8" ${line}/><path d="M-76-66L0-124 76-66Z" fill="#4C8FD9" ${line}/><path d="M-14 0V-40H14V0Z" fill="#B5763C" ${line}/><path d="M-46-50H-24V-30H-46ZM24-50H46V-30H24Z" fill="${GLASS}" ${line}/>`;
+const pine = `<path d="M-8 0V-28H8V0Z" fill="#7A5638"/><path d="M0-160L42-90H24L58-24H-58L-24-90H-42Z" fill="#3F7D5E"/>`;
+const logs = `<g fill="#B07A45" ${line}><circle cx="-24" cy="-20" r="21"/><circle cx="20" cy="-20" r="21"/><circle cx="-2" cy="-56" r="21"/></g><g fill="#E7BE86"><circle cx="-24" cy="-20" r="9"/><circle cx="20" cy="-20" r="9"/><circle cx="-2" cy="-56" r="9"/></g>`;
 const SCENERY = {
- farm: [
+ hills: [tree('#57B45A'), house, flowers, tree('#6FBF4F')],
+ ridge: [pine, logs, pine, tree('#D9873A')],
+ creek: [
   tree('#4FA653'),
   `<path d="M-74 0V-74L0-126 74-74V0Z" fill="#D94A3A" ${line}/><path d="M-26 0V-54H26V0Z" fill="#fff" ${line}/><path d="M-26 0L26-54M26 0L-26-54" stroke="#D94A3A" stroke-width="6"/>`,
   `<path d="M-90-34H90M-90-14H90" stroke="#fff" stroke-width="9"/><path d="M-80 0V-48M-27 0V-48M27 0V-48M80 0V-48" stroke="#fff" stroke-width="11" stroke-linecap="round"/>`,
   `<ellipse cy="-24" rx="44" ry="25" fill="#F1C64B" ${line}/><path d="M-30-24H30" stroke="#C99A20" stroke-width="4"/>`
  ],
- mountain: [
+ snow: [
   `<path d="M-7 0V-24H7V0Z" fill="#7A5638"/><path d="M0-150L40-84H22L54-22H-54L-22-84H-40Z" fill="#4F8F7B"/><path d="M0-150L22-114Q8-104 0-112-8-104-22-114Z" fill="#fff"/>`,
   `<circle cy="-26" r="28" fill="#fff" stroke="#B9CDE4" stroke-width="4"/><circle cy="-70" r="21" fill="#fff" stroke="#B9CDE4" stroke-width="4"/><circle cx="-7" cy="-74" r="3" fill="${INK}"/><circle cx="7" cy="-74" r="3" fill="${INK}"/><path d="M0-68L22-64 0-61Z" fill="#FF9A3C"/>`,
   `<path d="M-7 0V-18H7V0Z" fill="#7A5638"/><path d="M0-108L30-58H16L40-16H-40L-16-58H-30Z" fill="#5BA08B"/><path d="M0-108L16-81Q6-74 0-80-6-74-16-81Z" fill="#fff"/>`
  ],
- city: [
+ rally: [
   `<path d="M0 0V-140Q0-158 26-158" stroke="#8890B5" stroke-width="8" fill="none" stroke-linecap="round"/><circle cx="34" cy="-152" r="42" fill="#FFE875" opacity=".2"/><circle cx="34" cy="-152" r="13" fill="#FFF3A6"/>`,
   `${rect(-46, -190, 92, 190, 6, '#5A62A6')}${[0, 1, 2, 3].map(i => [-24, 6].map(x => rect(x, -170 + i * 42, 18, 24, 3, (i + x) % 3 ? '#FFE28A' : '#3E457F')).join('')).join('')}`,
   `${rect(-62, -130, 124, 130, 6, '#6B5AA6')}${[0, 1].map(i => [-44, -10, 24].map(x => rect(x, -112 + i * 44, 20, 26, 3, (i * 2 + x) % 4 ? '#3E457F' : '#FFE28A')).join('')).join('')}${rect(-16, -34, 32, 34, 4, '#FFB36B')}`
