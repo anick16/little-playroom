@@ -160,7 +160,7 @@ function places(){
   l.wall.innerHTML = `<rect x="${-v.W / 2}" y="${top}" width="${v.W}" height="${v.H}" fill="#BDE7FA"/><path d="M${-v.W / 2} ${bottom - 170}Q${-v.W / 4} ${bottom - 250} 0 ${bottom - 170}T${v.W / 2} ${bottom - 180}V${bottom}H${-v.W / 2}Z" fill="#8CCB6E"/><rect x="${-v.W / 2}" y="${bottom - 82}" width="${v.W}" height="82" fill="#5E6485"/><path d="M${-v.W / 2} ${bottom - 40}H${v.W / 2}" stroke="#fff" stroke-width="7" stroke-dasharray="44 34"/>`;
  });
  const hint = () => {
-  const c = screen === 'places' && mapCards().find(c => isOpen(st, c.i) && !st.stages[c.p.id]);
+  const c = screen === 'places' && mapCards().find(c => !c.p.custom && isOpen(st, c.i) && !st.stages[c.p.id]);
   return c ? [[c.x, c.y]] : null;
  };
  ctx.setScreen({ say: 'places', layout: drawPlaces, hint });
@@ -196,7 +196,7 @@ function drawPlaces(){
    <g transform="translate(0 ${ch / 2 - 62})">${text(p.label, Math.min(22, (cw - 16) / (p.label.length * .68)), '#2B3D6B')}</g>
    <g transform="translate(0 ${ch / 2 - 30})">${icons.map((h, k) => `<g transform="translate(${(k - (icons.length - 1) / 2) * 40}) scale(.7)">${art.hazardSvg(h)}</g>`).join('')}</g>
    ${done ? `<g transform="translate(${cw / 2 - 26} ${-ch / 2 + 30}) scale(.8)">${art.cupSvg()}</g>` : ''}
-   ${st.gold[p.id] ? `<g transform="translate(${cw / 2 - 62} ${-ch / 2 + 30})">${art.starPath(20, '#FFCF33', '#C98A00')}</g>` : ''}
+   ${st.gold[p.id] ? `<g transform="translate(${cw / 2 - 72} ${-ch / 2 + 30})">${art.starPath(20, '#FFCF33', '#C98A00')}</g>` : ''}
    ${open ? '' : `<rect x="${-cw / 2}" y="${-ch / 2}" width="${cw}" height="${ch}" rx="26" fill="#2B3D6B" opacity=".6"/><g transform="translate(0 -26)"><path d="M-20 0V-18A20 20 0 0 1 20-18V0" fill="none" stroke="#fff" stroke-width="11"/><rect x="-34" y="-4" width="68" height="54" rx="12" fill="#FFCF33" stroke="#fff" stroke-width="5"/><circle cy="18" r="8" fill="#22304F"/><path d="M0 20V34" stroke="#22304F" stroke-width="7" stroke-linecap="round"/></g>`}
    <g transform="translate(${-cw / 2 + 28} ${-ch / 2 + 28})"><circle r="21" fill="#fff" stroke="#34508F" stroke-width="4"/>${p.custom ? '<path d="M-10 10L-7 1 6-12 12-6-1 7Z" fill="#34508F"/>' : text(i + 1, 25, '#2B3D6B', 9)}</g>`, x, y, 1, () => {
    if(p.custom) return maker();
@@ -252,18 +252,22 @@ function packing(place){
   const n = run.ahead.length, step = Math.min(104, (v.W - 80) / n);
   G(layers.stage, pill(n * step + 40, 92, '#fff', '#34508F') + run.ahead.map((h, i) => `<g transform="translate(${(i - (n - 1) / 2) * step}) scale(1.25)">${art.hazardSvg(h)}</g>`).join(''), 0, safeTop + 82);
   const have = car.extras.filter(e => HELPERS.includes(e));
-  const carY = wide ? safeTop + 318 : (safeTop + 150 + bottom - 420) / 2 + 60;
+  const carY = wide ? safeTop + 375 : (safeTop + 150 + bottom - 420) / 2 + 60;
   G(layers.stage, `<g class="${bounce ? 'pop' : ''}" style="transform-origin:0 0">${art.carSvg(car)}</g>`, -30, carY, 1.1);
-  [0, 1].forEach(i => G(layers.stage, tile(!!have[i], 74, 70) + (have[i] ? `<g transform="scale(.6)">${art.partSvg('extras', have[i], car)}</g>` : text('?', 34, '#8FA6C4', 12)), wide ? 230 + i * 86 : -43 + i * 86, wide ? carY - 60 : carY + 74));
+  [0, 1].forEach(i => {
+   const id = have[i];
+   const sx = wide ? 230 + i * 86 : -43 + i * 86, sy = wide ? carY - 60 : carY + 74;
+   const html = tile(!!id, 74, 70) + (id ? `<g transform="scale(.6)">${art.partSvg('extras', id, car)}</g>` : text('?', 34, '#8FA6C4', 12));
+   if(id) button(layers.stage, html, sx, sy, 1, () => { car.extras = car.extras.filter(e => e !== id); tone(240, .1, 'sine', .16, 0, 170); draw(true); }).setAttribute('aria-label', 'remove ' + id);
+   else G(layers.stage, html, sx, sy);
+  });
   const rowY = bottom - (wide ? 184 : 300), gapX = Math.min(128, (v.W - 40) / 4);
   HELPERS.forEach((id, i) => {
    const on = car.extras.includes(id);
    const b = button(layers.stage, tile(on, gapX - 14) + art.partSvg('extras', id, car), (i - 1.5) * gapX, rowY, 1, () => {
-    if(on) car.extras = car.extras.filter(e => e !== id);
+    if(on){ car.extras = car.extras.filter(e => e !== id); tone(240, .1, 'sine', .16, 0, 170); }
     else if(have.length >= 2){ tone(220, .14, 'sine', .2, 0, 160); ctx.say('full'); return; }
-    else car.extras = car.extras.concat(id);
-    tone(330, .1, 'square', .08);
-    ctx.say(id);
+    else{ car.extras = car.extras.concat(id); tone(330, .1, 'square', .08); ctx.say(id); }
     draw(true);
    });
    b.setAttribute('aria-label', 'take ' + id);
@@ -356,7 +360,8 @@ function drive(place, packed){
 
  const me = { x: 180, y: road.height(180), vy: 0, air: false };
  let speed = 0, tilt = 0, spin = 0, time = 0, boostUntil = 0, susp = 0, suspV = 0, wet = null, onBridge = null;
- let flight = null, wobble = 0, cakeOff = 0, stops = 0, drops = 0, misses = 0, slowTold = false;
+ let flight = null, wobble = 0, cakeOff = 0, stops = 0, drops = 0, misses = 0;
+ let slowTold = place.cake && !st.easy ? (road.zones.find(g => g.kind === 'rough' && g.x0 < 900) || false) : false;
  const CAKE_LIMIT = 215; // faster than this on the bumps and the cake starts to slide
  let camX = 0, camY = 0, stuck = null, tries = 0, finished = false, got = 0, lastPutt = 0, lastDust = 0, lastCreak = 0;
  const holds = new Set();
@@ -802,8 +807,9 @@ function drive(place, packed){
 
   for(const f of friends){
    let goal = Math.min(road.finish + (f.gap > 0 ? 330 : 40), me.x + f.gap + Math.sin(time * .5 + f.gap) * 90);
-   /* a friend never waits inside a snow pile: it goes right over */
+   /* a friend never waits inside a snow pile or over a gap: it goes right over */
    for(const d of drifts) if(!d.gone && goal > d.z.x0 - 110 && goal < d.z.x1 + 160) goal = d.z.x1 + 160;
+   for(const g of zonesOf('gap')) if((goal > g.lip - 60 && goal < g.far + 110) || (f.x > g.lip - 40 && f.x < g.far + 40)) goal = Math.max(goal, g.far + 110);
    const dx = Math.max(0, Math.min(520 * dt, (goal - f.x) * Math.min(1, dt * 1.8)));
    f.x += dx;
    f.spin += dx / 26 * 57.3;

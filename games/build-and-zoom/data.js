@@ -189,7 +189,7 @@ function grandRoad(){
 }
 
 /* A stage is open if it is the first, the one before is finished, or it has been finished itself */
-const isOpen = (st, i) => i === 0 || st.stages[PLACES[i - 1].id] > 0 || st.stages[PLACES[i].id] > 0;
+const isOpen = (st, i) => i >= 0 && i < PLACES.length && (i === 0 || st.stages[PLACES[i - 1].id] > 0 || st.stages[PLACES[i].id] > 0);
 const hasExtra = (st, id) => FREE_EXTRAS.includes(id) || PLACES.some(p => p.reward === id && st.stages[p.id] > 0);
 
 const STEP = 10;
@@ -242,10 +242,11 @@ function buildRoad(place){
  };
  const items = [];
  const clear = { mud: [90, 60], tunnel: [90, 60], creek: [150, 120], drift: [200, 100], ramp: [30, 90], gap: [60, 60] };
- for(let i = 0; i < 12; i++){
-  let px = 620 + i * (finish - 900) / 11;
+ const count = Math.max(4, Math.min(12, Math.round((finish - 400) / 350)));
+ for(let i = 0; i < count; i++){
+  let px = 620 + i * (finish - 900) / (count - 1);
   for(const z of zones) if(clear[z.kind] && px > z.x0 - clear[z.kind][0] && px < z.x1 + clear[z.kind][1]) px = z.x1 + clear[z.kind][1] + 20 + i % 3 * 40;
-  items.push(px);
+  if(px < finish - 80 && !items.some(q => Math.abs(q - px) < 55)) items.push(px);
  }
  return { height, ground, zones, hazards: zones.filter(z => z.need), length, finish, items };
 }
