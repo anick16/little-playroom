@@ -102,6 +102,13 @@ function partSvg(kind, id, car){
  return `<path d="M-14 38V-36" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M-14-36L36-18-14 2Z" fill="#FFCF33" ${line}/>`;
 }
 
+/* The cake, standing on y = 0 */
+const cakeSvg = `<rect x="-30" y="-8" width="60" height="10" rx="5" fill="#D5DCE8" ${line}/><path d="M-24-8V-34Q-24-40-18-40H18Q24-40 24-34V-8Z" fill="#FF9EC0" ${line}/><path d="M-24-30q8 10 16 0q8 10 16 0q8 10 16 0" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M0-40V-52" stroke="#4C9ED9" stroke-width="7"/><path d="M0-68Q8-58 0-53-8-58 0-68Z" fill="#FFCF33"/>`;
+const chuteSvg = `<path d="M-52-92Q0-160 52-92Q34-104 17-92Q0-104-17-92Q-34-104-52-92Z" fill="#4CB5F5" ${line}/><path d="M-52-92L-6-50M52-92L6-50M0-98V-56" stroke="${INK}" stroke-width="2.5"/>`;
+const balloonsSvg = [[-34, '#F0507E'], [0, '#FFCF33'], [34, '#4CB5F5']].map(([x, c], i) => `<path d="M${x} ${-70 - (i % 2) * 20}L0 0" stroke="${INK}" stroke-width="2.5"/><ellipse cx="${x}" cy="${-96 - (i % 2) * 20}" rx="22" ry="27" fill="${c}" ${line}/>`).join('');
+/* A sign that says: slowly now */
+const slowSvg = `<path d="M0 0V-70" stroke="#7A4E2B" stroke-width="10"/><circle cy="-100" r="40" fill="#fff" stroke="#E5432D" stroke-width="9"/><path d="M-20-96Q-18-122 2-120T20-96Z" fill="#4DAF4F" stroke="${INK}" stroke-width="3"/><circle cx="25" cy="-100" r="8" fill="#9AD67F" stroke="${INK}" stroke-width="3"/><path d="M-14-96v9M12-96v9" stroke="#9AD67F" stroke-width="7" stroke-linecap="round"/>`;
+
 const hazardSvg = kind => ({
  mud: `<circle r="24" fill="#8A5A34"/><path d="M-15 6Q-8-6 0 4T15 2" stroke="#5E3A1E" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="8" cy="-10" r="3.5" fill="#5E3A1E"/>`,
  ice: `<circle r="24" fill="#BFE6FF"/><path d="M0-14V14M-12-7L12 7M12-7L-12 7" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`,
@@ -111,6 +118,12 @@ const hazardSvg = kind => ({
  bridge: `<circle r="24" fill="#6FC3E8"/><path d="M-20-3Q0 11 20-3" stroke="#8A5A34" stroke-width="8" fill="none" stroke-dasharray="7 3"/><path d="M-19-13V2M19-13V2" stroke="#8A5A34" stroke-width="5" stroke-linecap="round"/>`,
  drift: `<circle r="24" fill="#8FB4DD"/><path d="M-18 12Q-14-6-4-2 0-16 10-7 20-6 19 12Z" fill="#fff"/>`,
  ramp: `<circle r="24" fill="#8CCB6E"/><path d="M-17 12L14-10V12Z" fill="#C98A4B" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`,
+ gap: `<circle r="24" fill="#C98A4B"/><path d="M-18 14V-2L-6-8V14ZM18 14V-6H9V14Z" fill="#fff"/><path d="M-6-13Q3-24 13-12" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-dasharray="4 5"/>`,
+ rough: `<circle r="24" fill="#9C7B5B"/><path d="M-18 9Q-12-9-6 9Q0-9 6 9Q12-9 18 9" stroke="#fff" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+ cake: `<circle r="24" fill="#FF9EC0"/><g transform="translate(0 13) scale(.52)">${cakeSvg}</g>`,
+ hill: `<circle r="24" fill="#8CCB6E"/><path d="M-18 12Q0-26 18 12Z" fill="#D9B98A" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`,
+ bumps: `<circle r="24" fill="#C9A27A"/><path d="M-18 8q9-14 18 0q9-14 18 0" stroke="#fff" stroke-width="4.5" fill="none" stroke-linecap="round"/>`,
+ boost: `<circle r="24" fill="#FF7A2F"/><path d="M-13-10L-1 0-13 10M3-10L15 0 3 10" stroke="#FFF3A6" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
  friends: `<circle r="24" fill="#FFCF33"/><g fill="#fff" stroke="#C98A00" stroke-width="2.5"><circle cx="-10" cy="5" r="8"/><circle cx="10" cy="5" r="8"/><circle cy="-8" r="9"/></g>`
 }[kind]);
 
@@ -166,5 +179,5 @@ const iconSvg = `<path d="M-84 34Q-40 6 0 26T84 18V52Q0 92-84 52Z" fill="#7CC95E
  <g transform="translate(2 24) rotate(4) scale(.52)">${carSvg({ body: 'jeep', wheels: 'big', color: '#E5432D', extras: ['lights'] })}</g>
  <path d="M-92-22H-70M-96-2H-76" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`;
 
-Playroom.buildZoomArt = { INK, body, wheel, bodySvg, wheelSvg, wheelSpots, carSvg, partSvg, hazardSvg, itemSvg, starPath, SCENERY, finishSvg, cupSvg, iconSvg };
+Playroom.buildZoomArt = { INK, body, wheel, bodySvg, wheelSvg, wheelSpots, carSvg, partSvg, hazardSvg, itemSvg, starPath, SCENERY, finishSvg, cupSvg, iconSvg, cakeSvg, chuteSvg, balloonsSvg, slowSvg };
 })();
