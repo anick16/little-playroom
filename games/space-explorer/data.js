@@ -24,7 +24,54 @@ const LINES = {
  sticker: 'Yay! You got a new sticker!',
  bunny: 'Bunny is flying the rocket!',
  frog: 'Frog is flying the rocket!',
- alien: 'Beep boop! A silly space alien!'
+ alien: 'Beep boop! A silly space alien!',
+ q_pick: 'Pick a mission!',
+ q_locked: 'Finish the one before to open this!',
+ q_go_mercury: 'Can you fly to Mercury?',
+ q_nope_mercury: 'That is Mercury. Try another one!',
+ q_go_venus: 'Can you fly to Venus?',
+ q_nope_venus: 'That is Venus. Try another one!',
+ q_go_earth: 'Can you fly to Earth?',
+ q_nope_earth: 'That is Earth. Try another one!',
+ q_go_moon: 'Can you fly to the Moon?',
+ q_nope_moon: 'That is the Moon. Try another one!',
+ q_go_mars: 'Can you fly to Mars?',
+ q_nope_mars: 'That is Mars. Try another one!',
+ q_go_jupiter: 'Can you fly to Jupiter?',
+ q_nope_jupiter: 'That is Jupiter. Try another one!',
+ q_go_saturn: 'Can you fly to Saturn?',
+ q_nope_saturn: 'That is Saturn. Try another one!',
+ q_go_uranus: 'Can you fly to Uranus?',
+ q_nope_uranus: 'That is Uranus. Try another one!',
+ q_go_neptune: 'Can you fly to Neptune?',
+ q_nope_neptune: 'That is Neptune. Try another one!',
+ q_done: 'Mission complete! What a clever space explorer!',
+ q_gold: 'Wow! No wrong turns! You earned a gold star!',
+ q_r_mars: 'Fly to the red planet!',
+ q_r_saturn: 'Which planet has big sparkly rings?',
+ q_r_jupiter: 'Find the biggest planet of all!',
+ q_r_uranus: 'Which planet rolls on its side?',
+ q_r_venus: 'Find the hottest planet!',
+ q_r_neptune: 'Which planet has the fastest wind?',
+ q_r_earth: 'Fly to the planet where we live!',
+ q_r_moon: 'Where can you jump super high?',
+ q_o_mercury: 'Which planet is closest to the Sun?',
+ q_o_earth: 'Find the third planet from the Sun!',
+ q_o_venus: 'Which planet is second from the Sun?',
+ q_o_jupiter: 'Find the planet right after Mars!',
+ q_o_neptune: 'Which planet is farthest from the Sun?',
+ q_o_uranus: 'Find the planet just before Neptune!',
+ q_o_saturn: 'Find the planet right after Jupiter!',
+ q_t_a: 'Delivery trip! Go to the Moon, then Mars, then Saturn. Remember!',
+ q_t_b: 'Delivery trip! Go to Venus, then Jupiter, then the Moon. Remember!',
+ q_t_c: 'Delivery trip! Go to Neptune, then Earth, then Mars. Remember!',
+ q_t_d: 'Delivery trip! Go to Saturn, then Mercury, then Uranus, then Earth. Remember!',
+ q_t_e: 'Delivery trip! Go to Jupiter, then Venus, then Neptune, then the Moon. Remember!',
+ q_a_mars: 'Go to the red planet and dig up two treasures!',
+ q_a_moon: 'Go where you can jump super high, and do three jumps!',
+ q_a_neptune: 'Go to the windiest planet and catch three star clouds!',
+ q_a_venus: 'Go to the hottest planet and blow away three clouds!',
+ q_a_mercury: 'Go closest to the Sun and pop three geysers!'
 };
 
 const STORAGE_KEY = 'se-state-v1';
@@ -295,7 +342,8 @@ function freshState(){
   },
   missionId: MISSIONS[0].id,
   missionsDone: 0,
-  factIdx: {}
+  factIdx: {},
+  track: { done: {}, gold: {} }
  };
 }
 
@@ -330,6 +378,7 @@ function loadState(){
   if(parsed && Number.isFinite(parsed.missionsDone) && parsed.missionsDone >= 0){
    base.missionsDone = parsed.missionsDone | 0;
   }
+  if(parsed && parsed.track) base.track = Playroom.quest ? Playroom.quest.cleanTrack(parsed.track) : parsed.track;
   if(parsed && parsed.factIdx && typeof parsed.factIdx === 'object'){
    for(const k of Object.keys(parsed.factIdx)){
     const v = parsed.factIdx[k] | 0;

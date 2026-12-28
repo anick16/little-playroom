@@ -352,6 +352,75 @@ function foundStickerCount(){
  return PLANET_IDS.filter(id => !!state.stickers[id]).length;
 }
 
+/* ===== Mission track: five stages, each a little harder ===== */
+const goTo = (target, line, text) => ({ kind: 'go', target, line, text });
+const RIDDLES = { mars: 'The red one', saturn: 'Big rings', jupiter: 'The biggest', uranus: 'Rolls sideways', venus: 'The hottest', neptune: 'Fastest wind', earth: 'Where we live', moon: 'Jump high' };
+const ORDERS = { mercury: 'Closest to Sun', earth: 'Third from Sun', venus: 'Second from Sun', jupiter: 'After Mars', neptune: 'Farthest away', uranus: 'Before Neptune', saturn: 'After Jupiter' };
+const TRIPS = { a: ['moon', 'mars', 'saturn'], b: ['venus', 'jupiter', 'moon'], c: ['neptune', 'earth', 'mars'], d: ['saturn', 'mercury', 'uranus', 'earth'], e: ['jupiter', 'venus', 'neptune', 'moon'] };
+const ACTIONS = { mars: [2, 'Dig on the red one'], moon: [3, 'Jump up high'], neptune: [3, 'Windy stars'], venus: [3, 'Hot clouds'], mercury: [3, 'Pop geysers'] };
+const planetName = id => id === 'moon' ? 'the Moon' : id[0].toUpperCase() + id.slice(1);
+let lastTrip = '';
+const STAGES = [
+ { id: 'find', name: 'FIND IT', glowAfter: 0, make: () => Playroom.quest.pick(PLANET_IDS, 3).map(id => goTo(id, 'q_go_' + id, 'Fly to ' + planetName(id))) },
+ { id: 'riddle', name: 'RIDDLES', glowAfter: 2, make: () => Playroom.quest.pick(Object.keys(RIDDLES), 4).map(id => goTo(id, 'q_r_' + id, RIDDLES[id])) },
+ { id: 'order', name: 'SUN ORDER', glowAfter: 2, make: () => Playroom.quest.pick(Object.keys(ORDERS), 4).map(id => goTo(id, 'q_o_' + id, ORDERS[id])) },
+ /* A trip names all its stops at once: she has to remember them (tapping the bar says it again) */
+ { id: 'trip', name: 'DELIVERY', glowAfter: 2, make: () => {
+  const k = lastTrip = Playroom.quest.pick(Object.keys(TRIPS).filter(t => t !== lastTrip), 1)[0];
+  return TRIPS[k].map((id, i) => goTo(id, 'q_t_' + k, 'Stop ' + (i + 1)));
+ } },
+ { id: 'expert', name: 'EXPLORER', glowAfter: 2, make: () => Playroom.quest.pick(Object.keys(ACTIONS), 3).map(id => ({ kind: 'do', target: id, n: ACTIONS[id][0], line: 'q_a_' + id, text: ACTIONS[id][1] })) }
+];
+/* A browser can hold the old page for a few minutes after an update, without shared/quest.js: play on without missions */
+const NO_QUEST = { active: () => false, step: () => null, button(){}, stop(){}, show(){}, event: () => 'no' };
+const quest = !Playroom.quest ? NO_QUEST : Playroom.quest.create({
+ title: 'Space Missions',
+ stages: STAGES,
+ icon: (s, r) => planetMiniSvg(s.target, r),
+ words: () => showWordLabels(),
+ getTrack: () => state.track,
+ save: () => saveState(state),
+ ctx: () => ctx
+});
+
+function openQuests(){
+ sceneToken++;
+ stopLoop();
+ clearSpaceToast();
+ ctx.clearAll();
+ ctx.layers.tray.innerHTML = '';
+ ctx.layers.cust.innerHTML = '';
+ mode = 'quests';
+ sceneBadge = null;
+ sceneBanner = null;
+ missionPillNode = null;
+ ctx.setNav('dashboard', ctx.goDashboard);
+ quest.show(goMap, goMap);
+}
+
+/* A stage was just finished: cheer, then back to the track */
+function questDone(wait){
+ const r = quest.last;
+ const token = sceneToken;
+ sound.missionDone();
+ ctx.burst(0, 0, ['#FFCF33', '#6BE675', '#FF79B0', '#6EC4FF', '#fff'], 30);
+ showMissionToast(showWordLabels() ? (r.gold ? 'GOLD STAR!' : 'MISSION COMPLETE!') : 'YAY!');
+ ctx.later(() => { if(token === sceneToken) ctx.say(r.gold ? 'q_gold' : 'q_done'); }, wait);
+ ctx.later(() => { if(token === sceneToken) openQuests(); }, wait + 3800);
+}
+
+function removeBar(){
+ if(missionPillNode && missionPillNode.remove) missionPillNode.remove();
+ missionPillNode = null;
+}
+
+/* Taps on the clue bar while on a planet */
+function questTap(act){
+ if(act === 'questSpeak'){ quest.sayStep(); return true; }
+ if(act === 'questStop'){ quest.stop(); removeBar(); return true; }
+ return false;
+}
+
 /* ===== Mission Engine ===== */
 function getCurrentMission(){
  if(!state) return MISSIONS[0];
@@ -393,9 +462,11 @@ function showMissionToast(titleText){
 }
 
 function renderMissionMiniPill(layer, v, planetId, current, target){
- if(missionPillNode && missionPillNode.remove){
-  missionPillNode.remove();
-  missionPillNode = null;
+ removeBar();
+ if(quest.active()){ // the clue bar takes the everyday mission's place
+  const s = quest.step();
+  if(s.kind === 'do' && s.target === planetId) missionPillNode = quest.bar(layer, v, true);
+  return missionPillNode;
  }
  const m = getCurrentMission();
  if(!m || m.planetId !== planetId || missionDoneInScene) return null;
@@ -417,6 +488,16 @@ function renderMissionMiniPill(layer, v, planetId, current, target){
 
 function trackMission(planetId, amount, isAbsolute = false){
  if(!ctx || !state) return;
+ if(quest.active()){
+  const got = quest.event('do', planetId, amount);
+  if(got === 'no') return;
+  const parent = missionPillNode && missionPillNode.parentNode;
+  removeBar();
+  if(got === 'stage'){ questDone(900); return; }
+  if(got === 'step'){ sound.missionDone(); showMissionToast(showWordLabels() ? 'DONE! BLAST OFF!' : 'YAY!'); }
+  else if(parent) missionPillNode = quest.bar(parent, ctx.view, true);
+  return;
+ }
  const m = getCurrentMission();
  if(!m || m.planetId !== planetId || missionDoneInScene) return;
  const curVal = missionProgress[m.id] || 0;
@@ -641,6 +722,12 @@ function goMap(){
 
  function renderMissionBubble(v){
   missionLayer.innerHTML = '';
+  if(quest.active()){
+   quest.bar(missionLayer, v);
+   const t = quest.revealed() && planetPos[quest.step().target];
+   if(t) ctx.G(missionLayer, `<g class="pulse"><circle r="${t.r + 26}" fill="none" stroke="#FFCF33" stroke-width="7" stroke-dasharray="16 12"/></g>`, t.x, t.y).setAttribute('pointer-events', 'none');
+   return;
+  }
   const m = getCurrentMission();
   const wide = v.W >= 860;
   const showWords = showWordLabels();
@@ -860,6 +947,7 @@ function goMap(){
   hudLayer = ctx.G(ctx.layers.stage, '');
   renderMissionBubble(v);
   renderHud(v);
+  quest.button(hudLayer, v.W / 2 - 62, v.H - v.cy - 164);
  }
 
  function highlightNearest(x, y){
@@ -884,6 +972,18 @@ function goMap(){
 
  function launchTo(planetId){
   if(flying || !planetPos[planetId]) return;
+  if(quest.active() && planetId !== quest.step().target){ // not that one: stay on the map and try again
+   if(planetId !== 'builder'){
+    quest.miss();
+    sound.pop();
+    ctx.say('q_nope_' + planetId);
+   }
+   rx = planetPos.earth.x;
+   ry = planetPos.earth.y + planetPos.earth.r + 54;
+   rrot = 0;
+   draw();
+   return;
+  }
   clearSunWave();
   flying = true;
   sound.whoosh();
@@ -943,6 +1043,9 @@ function goMap(){
     enterPassport('map');
     return;
    }
+   if(act === 'questOpen'){ sound.pop(); openQuests(); return; }
+   if(act === 'questSpeak'){ sound.pop(); quest.sayStep(); return; }
+   if(act === 'questStop'){ sound.pop(); quest.stop(); draw(); return; }
    if(act === 'missionSpeak'){
     const m = getCurrentMission();
     sound.pop();
@@ -1018,14 +1121,16 @@ function goMap(){
   },
   layout: draw,
   hint: () => {
-   const m = getCurrentMission();
+   if(quest.active() && !quest.revealed()) return null; // a riddle is hers to solve
+   const m = quest.active() ? { planetId: quest.step().target } : getCurrentMission();
    const targetId = m && m.planetId === 'custom' ? 'builder' : (m ? m.planetId : 'uranus');
    const dest = planetPos[targetId] || planetPos.jupiter || { x: 0, y: 0 };
    return [[rx, ry], [dest.x, dest.y]];
   }
  });
 
- ctx.say('home');
+ if(quest.active()) quest.sayStep();
+ else ctx.say('home');
  ctx.idle();
 }
 
@@ -1168,6 +1273,7 @@ function enterMercury(){
   down(p, id, target){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
+   if(questTap(act)) return;
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'stickerInfo'){ showPlanetFactBanner('mercury'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('mercury', true); return; }
@@ -1371,6 +1477,7 @@ function enterVenus(){
   down(p, id, target){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
+   if(questTap(act)) return;
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'stickerInfo'){ showPlanetFactBanner('venus'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('venus', true); return; }
@@ -1556,6 +1663,7 @@ function enterEarth(){
   down(p, id, target){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
+   if(questTap(act)) return;
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'stickerInfo'){ showPlanetFactBanner('earth'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('earth', true); return; }
@@ -1731,6 +1839,7 @@ function enterMoon(){
   down(p, id, target){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
+   if(questTap(act)) return;
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'stickerInfo'){ showPlanetFactBanner('moon'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('moon', true); return; }
@@ -1890,6 +1999,7 @@ function enterMars(){
   }
   countPill = ctx.G(ctx.layers.stage, '', 0, -v.cy + (v.W >= 860 ? 104 : 116));
   updateCountPill();
+  if(quest.active()) renderMissionMiniPill(ctx.layers.stage, v, 'mars', 0, 2);
   renderMounds();
   renderSurprises();
   renderSceneBanner(ctx.layers.stage, 'mars');
@@ -1941,6 +2051,7 @@ function enterMars(){
   down(p, id, target){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
+   if(questTap(act)) return;
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'stickerInfo'){ showPlanetFactBanner('mars'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('mars', true); return; }
@@ -2101,6 +2212,7 @@ function enterJupiter(){
   down(p, id, target){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
+   if(questTap(act)) return;
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'stickerInfo'){ showPlanetFactBanner('jupiter'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('jupiter', true); return; }
@@ -2313,6 +2425,7 @@ function enterSaturn(){
   down(p, id, target){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
+   if(questTap(act)) return;
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'stickerInfo'){ showPlanetFactBanner('saturn'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('saturn', true); return; }
@@ -2447,6 +2560,7 @@ function enterUranus(){
   down(p, id, target){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
+   if(questTap(act)) return;
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'stickerInfo'){ showPlanetFactBanner('uranus'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('uranus', true); return; }
@@ -2649,6 +2763,7 @@ function enterNeptune(){
   down(p, id, target){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
+   if(questTap(act)) return;
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'stickerInfo'){ showPlanetFactBanner('neptune'); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('neptune', true); return; }
@@ -2870,6 +2985,7 @@ function enterBuilder(){
   down(p, id, target){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
+   if(questTap(act)) return;
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('builder', true); return; }
    if(act === 'landRocket'){
@@ -3098,6 +3214,7 @@ function enterCustomSurface(){
   down(p, id, target){
    const actEl = getAct(target);
    const act = actEl && actEl.getAttribute('data-act');
+   if(questTap(act)) return;
    if(act === 'blastoff'){ sound.whoosh(); goMap(); return; }
    if(act === 'editPlanet'){ sound.pop(); enterBuilder(); return; }
    if(act === 'wordBanner'){ if(sceneBanner) sceneBanner.pop(); ctx.say('custom_land', true); return; }
@@ -3557,6 +3674,15 @@ function enterScene(id){
   case 'passport': enterPassport('map'); break;
   default: goMap();
  }
+ if(!quest.active() || id === 'passport') return;
+ const s = quest.step();
+ if(s.kind === 'go'){
+  const got = quest.event('go', id);
+  if(got === 'step'){ sound.missionDone(); showMissionToast(showWordLabels() ? 'YES! BLAST OFF!' : 'YAY!'); }
+  else if(got === 'stage') questDone(2800);
+ }else if(s.target === id){
+  quest.sayStep();
+ }
 }
 
 /* ===== Mount / Unmount ===== */
@@ -3566,6 +3692,7 @@ function mount(c){
  sound = sfx();
  missionProgress = {};
  missionDoneInScene = false;
+ quest.stop();
  ctx.setDefs(GAME_DEFS);
  goMap();
 }
@@ -3582,6 +3709,7 @@ function unmount(){
  sceneBadge = null;
  sceneBanner = null;
  missionPillNode = null;
+ quest.stop();
  ctx = null;
  state = null;
  sound = null;

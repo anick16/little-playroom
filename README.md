@@ -35,8 +35,8 @@ Installing it on your home screen gives you a full-screen app icon that works of
 - **Number Train** — Couple numbered freight cars with Bear to hit target sums, practice making 10/20 on a visual ten-frame, and solve equation tickets (ages 5–7).
 - **Lily-Pad Hop** — Leap Frog forward (`+`), backward (`−`), and skip-count (`2s`, `5s`, `10s`) along a numbered pond to catch golden dragonflies and glowing fireflies (ages 5–7).
 - **Playroom Clock** — Learn to tell time with color-coded analog and digital clocks, drag or tap the hour and minute hands for O'Clock, Half & Quarter, and Read the Clock rounds alongside Bear, Bunny, and Frog's daily routines (ages 5–7).
-- **Space Explorer** — Fly through all 8 planets plus the Moon and Sun, earn planet stickers, record kid voice notes, and land your rocket on a custom silly planet you design.
-- **Ocean Dive** — Steer a submarine through Sunny Reef, Blue Water, Twilight, and Deep Dark zones, snap underwater photos, complete surface buoy missions, and decorate your Aquarium & Picture Book.
+- **Space Explorer** — Fly through all 8 planets plus the Moon and Sun, earn planet stickers, record kid voice notes, and land your rocket on a custom silly planet you design. Five mission stages go from finding planets to riddles and delivery trips.
+- **Ocean Dive** — Steer a submarine through Sunny Reef, Blue Water, Twilight, and Deep Dark zones, snap underwater photos, complete surface buoy missions, and decorate your Aquarium & Picture Book. Five mission stages go from meeting friends to riddles, photos and deep dives.
 - **Little Kitchen** — Cook and count toppings for pizza, pancakes, and cupcakes for Bear, Bunny, and Frog.
 - **Dress-Up** — Style Bear, Bunny, and Frog with classic, Space, and Ocean hats, glasses, outfits, stickers, and wear your favorite hat inside the Rocket and Submarine.
 - **Pet Care** — Wash, rinse, dry, brush, bandage, and treat muddy animal friends.
