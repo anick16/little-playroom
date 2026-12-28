@@ -1,6 +1,6 @@
 // Network first with 1.5s timeout so updates show up without stalling offline/weak Wi-Fi.
 importScripts('games/list.js'); // the same game list play/index.html uses
-const C = 'little-playroom-30';
+const C = 'little-playroom-31';
 const AUDIO_CACHE = 'little-playroom-audio-v2';
 const NETWORK_TIMEOUT_MS = 1500;
 // Voice clips whose words changed. Saved copies are kept forever otherwise, so fetch these again.
