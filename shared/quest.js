@@ -16,7 +16,7 @@ function cleanTrack(t){
 
 const pick = (list, n) => list.slice().sort(() => Math.random() - .5).slice(0, n);
 
-const star = (r, fill) => `<path d="M0 ${-r}L${r * .29} ${-r * .39} ${r * .95} ${-r * .31} ${r * .47} ${r * .15} ${r * .59} ${r * .81} 0 ${r * .48} ${-r * .59} ${r * .81} ${-r * .47} ${r * .15} ${-r * .95} ${-r * .31} ${-r * .29} ${-r * .39}Z" fill="${fill}" stroke="#C98A00" stroke-width="2.5" stroke-linejoin="round"/>`;
+const star = (r, fill, stroke = '#C98A00', sw = 2.5) => `<path d="M0 ${-r}L${r * .29} ${-r * .39} ${r * .95} ${-r * .31} ${r * .47} ${r * .15} ${r * .59} ${r * .81} 0 ${r * .48} ${-r * .59} ${r * .81} ${-r * .47} ${r * .15} ${-r * .95} ${-r * .31} ${-r * .29} ${-r * .39}Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>`;
 const txt = (s, size, fill, y = 0) => `<text y="${y}" text-anchor="middle" font-size="${size}" font-weight="900" fill="${fill}" style="font-family:inherit">${s}</text>`;
 
 /* game: { title, stages:[{id,name,glowAfter,make()}], icon(step, r), words(), getTrack(), save(), ctx() } */
@@ -154,5 +154,29 @@ function create(game){
  return api;
 }
 
-Playroom.quest = { create, cleanTrack, pick };
+/* Mission track keepsake medallion: ribbon, flag crest, and one mini star per stage */
+function badgeSvg(r, meta, accent = '#4B6BD6'){
+ const states = Array.isArray(meta && meta.states) && meta.states.length ? meta.states : [0, 0, 0, 0, 0];
+ const allDone = states.every(s => s > 0);
+ const allGold = states.every(s => s === 2);
+ const stars = states.map((st, i) => {
+  const cx = (i - (states.length - 1) / 2) * 14.5;
+  const fill = st === 2 ? '#FFCF33' : st === 1 ? '#D5DCE8' : '#7E8CB8';
+  const stroke = st === 2 ? '#C98A00' : st === 1 ? '#7E8CB8' : '#52608C';
+  return `<g transform="translate(${cx.toFixed(1)} 29)">${star(6.2, fill, stroke, 1.4)}</g>`;
+ }).join('');
+ return `<g transform="scale(${(r / 38).toFixed(2)})">
+  <path d="M-12 10L-21 33L-10 27L-3 33L0 15Z" fill="#E5432D" stroke="#9B2316" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M12 10L21 33L10 27L3 33L0 15Z" fill="#E5432D" stroke="#9B2316" stroke-width="2" stroke-linejoin="round"/>
+  <circle cy="-7" r="24" fill="${allGold ? '#FFCF33' : allDone ? '#FFE066' : accent}" stroke="#C98A00" stroke-width="3.5"/>
+  <circle cy="-7" r="18.5" fill="#FFF9E6" stroke="${accent}" stroke-width="2.5"/>
+  <g transform="translate(0 -7) scale(.62)">
+   <path d="M-12 18V-18" stroke="#34508F" stroke-width="6" stroke-linecap="round"/>
+   <path d="M-10-18H20L12-7 20 4H-10Z" fill="#E5432D" stroke="#34508F" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+  ${stars}
+ </g>`;
+}
+
+Playroom.quest = { create, cleanTrack, pick, badgeSvg };
 })();

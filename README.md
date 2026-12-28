@@ -60,8 +60,8 @@ Hold the small **gear** button in the top-left corner of the Playroom home scree
 
 ### Home Treasure Box
 Tap the shiny **Treasure Chest** on the teal shelf next to Bear, Bunny, and Frog to open the full-screen **Sticker & Keepsake Album** collecting rewards from all 11 games (tap unlocked keepsakes to hear themed jokes, growth-mindset cheers, and funny Space Explorer facts):
-- **Space:** Planet stickers + your custom silly planet
-- **Ocean:** Discovered sea creatures, underwater photos & rare surprises
+- **Space:** Planet stickers, your custom silly planet & mission badge
+- **Ocean:** Discovered sea creatures, underwater photos, rare surprises & mission badge
 - **Stars:** Kitchen Chef Stars, Dress-Up Stars, Pet Care Hearts, Little House Wish Stars, Bunny Hop world keepsakes, Number Train Golden Tickets, Lily-Pad Hop Pond Stars, Playroom Clock Stars & Build & Zoom Cups
 - **Daily:** Daily surprise visitors caught in Space Explorer & Ocean Dive
 
@@ -87,6 +87,7 @@ Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`, `bh-state-v1`, `nt-sta
 │   ├── progress.js               # Name, word labels, shelf rotation & Treasure Box store
 │   ├── audio.js                  # Web Audio synth, TTS warm-up, IndexedDB voices & backup
 │   ├── rewards.js                # Themed giggle jokes, growth-mindset cheers & star cards
+│   ├── quest.js                  # Shared 5-stage mission tracks & clue bar
 │   └── core.js                   # Playroom engine, registry, layout, drag/tap & hint hand
 └── games/
     ├── list.js                   # The game shelf: the one shared file to edit for a new game

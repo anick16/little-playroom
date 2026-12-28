@@ -295,6 +295,27 @@ function openQuests(){
  quest.show(enterDive, enterDive);
 }
 
+function missionMeta(track){
+ const done = (track && track.done) || {};
+ const gold = (track && track.gold) || {};
+ const states = STAGES.map(s => gold[s.id] ? 2 : done[s.id] ? 1 : 0);
+ return states.some(Boolean) ? { states } : null;
+}
+
+function unlockNextDecor(){
+ state.missionsDone = (state.missionsDone || 0) + 1;
+ state.unlockedDecor = Array.isArray(state.unlockedDecor) ? state.unlockedDecor : [];
+ const nextDecor = UNLOCK_DECOR_TYPES.find(t => !state.unlockedDecor.includes(t)) || null;
+ let unlockedMsg = '';
+ if(nextDecor){
+  state.unlockedDecor.push(nextDecor);
+  newFindPulse = true;
+  unlockedMsg = DECOR_NAMES[nextDecor] || nextDecor;
+ }
+ saveState(state);
+ return unlockedMsg;
+}
+
 /* The child did something a mission might be waiting for */
 function questDid(kind, id){
  const got = quest.event(kind, id);
@@ -306,7 +327,13 @@ function questDid(kind, id){
  const after = (ms, fn) => ctx.later(() => { if(token === sceneToken) fn(); }, ms);
  if(got === 'stage'){
   const r = quest.last;
-  showMissionToast(showWordLabels() ? (r.gold ? 'GOLD STAR!' : 'MISSION COMPLETE!') : 'YAY!', '');
+  const unlockedMsg = unlockNextDecor();
+  const mMeta = missionMeta(state && state.track);
+  if(mMeta && Playroom.progress) Playroom.progress.unlock('ocean:missions', mMeta);
+  showMissionToast(
+   showWordLabels() ? (r.gold ? 'GOLD STAR!' : 'MISSION COMPLETE!') : 'YAY!',
+   unlockedMsg && showWordLabels() ? '+ ' + unlockedMsg.toUpperCase() + '!' : ''
+  );
   after(2600, () => ctx.say(r.gold ? 'q_gold' : 'q_done'));
   after(6400, openQuests);
  }else{
@@ -376,18 +403,9 @@ function trackMission(missionKey, amount = 1, isAbsolute = false){
  missionProgress[m.id] = nextVal;
  if(activeMissionRefresh) activeMissionRefresh();
  if(nextVal >= m.target){
-  state.missionsDone = (state.missionsDone || 0) + 1;
-  state.unlockedDecor = Array.isArray(state.unlockedDecor) ? state.unlockedDecor : [];
-  const nextDecor = UNLOCK_DECOR_TYPES.find(t => !state.unlockedDecor.includes(t)) || null;
-  let unlockedMsg = '';
-  if(nextDecor){
-   state.unlockedDecor.push(nextDecor);
-   newFindPulse = true;
-   unlockedMsg = DECOR_NAMES[nextDecor] || nextDecor;
-  }
-  saveState(state);
+  const unlockedMsg = unlockNextDecor();
   const spokenName = Playroom.progress ? Playroom.progress.getSpokenName() : '';
-  const cheer = nextDecor
+  const cheer = unlockedMsg
    ? `Mission complete! ${spokenName ? spokenName + ' ' : 'You '}unlocked the ${unlockedMsg} for the aquarium!`
    : (spokenName ? `Mission complete! Awesome job, ${spokenName}!` : 'Mission complete! Awesome ocean explorer!');
   advanceMission(false);
@@ -1250,12 +1268,14 @@ function enterDive(){
       sound.munch();
       ctx.burst(ent.x, ent.y + worldShiftY, ['#FF5E89', '#FFCF33', '#FFFFFF'], 7);
       spawnCountPop(ctx.layers.fx, ent.x, ent.y + worldShiftY - 34, feedCount);
-      if(feedCount <= 6) speakLine(countWord(feedCount));
       trackMission('feed_3', 1);
-      if(!questDid('feed', def.id)) questDid('find', def.id);
+      const hitQuest = questDid('feed', def.id) || questDid('find', def.id);
+      if(feedCount <= 6 && !hitQuest) speakLine(countWord(feedCount));
       if(!ent.found){
        ent.found = true;
        triggerDiscover(ent, ent.x, ent.y);
+      }else if(hitQuest){
+       ctx.say('q_yes', true);
       }
      }
     }
@@ -1307,7 +1327,7 @@ function enterDive(){
       ent.found = true;
       triggerDiscover(ent, ent.x, ent.y);
      }else if(prevLit < 1 && ent.litProg >= 1 && ent.found){
-      questDid('find', def.id);
+      if(questDid('find', def.id)) ctx.say('q_yes', true);
      }
     }else{
      ent.litProg = Math.max(0, ent.litProg - dt * 0.5);
@@ -1480,7 +1500,7 @@ function enterDive(){
     const want = quest.step();
     if(want && want.kind === 'find'){
      const visible = !ent.def.glows || ent.def.zone !== 'dark' || ent.found || ent.litProg > 0.35;
-     if(cid === want.target && ent.found){ questDid('find', cid); return; }
+     if(cid === want.target && ent.found){ if(questDid('find', cid)) ctx.say('q_yes', true); return; }
      if(cid !== want.target && visible && questGuess('find', cid)){ sound.pop(); ctx.say('q_no', true); return; }
     }
     if(want && want.kind === 'find' && cid === want.target && ent.def.mech === 'food' && !ent.found){
@@ -2614,7 +2634,22 @@ const TREASURES = [
    ui.showReward();
   }
  }
-}));
+})).concat([{
+ id: 'missions',
+ key: 'ocean:missions',
+ label: 'MISSIONS',
+ rare: true,
+ art({ r, unlocked, meta }){
+  const raw = Playroom.quest && Playroom.quest.badgeSvg
+   ? Playroom.quest.badgeSvg(r, unlocked ? meta : null, '#1E9AD6')
+   : '<circle r="18" fill="#FFCF33" stroke="#C98A00" stroke-width="3"/>';
+  return unlocked ? raw : `<g opacity=".26">${raw}</g>`;
+ },
+ onTap(item, ui){
+  Playroom.audio.snd.splash();
+  ui.showReward();
+ }
+}]);
 
 const TREASURE_TAB = {
  id: 'ocean',
@@ -2635,6 +2670,8 @@ function treasuresFromSave(d){
  const out = {};
  const found = (d.discovered && typeof d.discovered === 'object') ? d.discovered : {};
  for(const cid of Object.keys(found)) if(found[cid]) out['ocean:' + cid] = null;
+ const mMeta = missionMeta(d.track);
+ if(mMeta) out['ocean:missions'] = mMeta;
  return out;
 }
 

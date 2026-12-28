@@ -398,9 +398,18 @@ function openQuests(){
  quest.show(goMap, goMap);
 }
 
+function missionMeta(track){
+ const done = (track && track.done) || {};
+ const gold = (track && track.gold) || {};
+ const states = STAGES.map(s => gold[s.id] ? 2 : done[s.id] ? 1 : 0);
+ return states.some(Boolean) ? { states } : null;
+}
+
 /* A stage was just finished: cheer, then back to the track */
 function questDone(wait){
  const r = quest.last;
+ const mMeta = missionMeta(state && state.track);
+ if(mMeta && Playroom.progress) Playroom.progress.unlock('space:missions', mMeta);
  const token = sceneToken;
  sound.missionDone();
  ctx.burst(0, 0, ['#FFCF33', '#6BE675', '#FF79B0', '#6EC4FF', '#fff'], 30);
@@ -3734,7 +3743,22 @@ const TREASURES = [
   return unlocked ? raw : `<g opacity=".26">${raw}</g>`;
  },
  onTap: tapPlanetTreasure
-}));
+})).concat([{
+ id: 'missions',
+ key: 'space:missions',
+ label: 'MISSIONS',
+ rare: true,
+ art({ r, unlocked, meta }){
+  const raw = Playroom.quest && Playroom.quest.badgeSvg
+   ? Playroom.quest.badgeSvg(r, unlocked ? meta : null, '#4B6BD6')
+   : '<circle r="18" fill="#FFCF33" stroke="#C98A00" stroke-width="3"/>';
+  return unlocked ? raw : `<g opacity=".26">${raw}</g>`;
+ },
+ onTap(item, ui){
+  Playroom.audio.snd.ding();
+  ui.showReward();
+ }
+}]);
 
 const factCursor = {};
 
@@ -3793,6 +3817,8 @@ function treasuresFromSave(d){
  const stickers = (d.stickers && typeof d.stickers === 'object') ? d.stickers : {};
  for(const pid of Object.keys(stickers)) if(stickers[pid]) out['space:' + pid] = null;
  if(d.customEdited || customDiffersFromDefault(d.custom)) out['space:custom'] = null;
+ const mMeta = missionMeta(d.track);
+ if(mMeta) out['space:missions'] = mMeta;
  return out;
 }
 
