@@ -154,6 +154,14 @@ const CARD_ICON_SVG = (() => {
  );
 })();
 
+/* ===== Where tapped band-aids land (pet's own coordinates), clear of the eyes and mouth ===== */
+const EARS = { bear: [64, -138], bunny: [106, -98], frog: [46, -148] };
+function aidSpots(id){
+ const [ex, ey] = EARS[id] || EARS.bear;
+ return [[0, -130], [-62, -46], [62, -46], [0, -6], [-ex, ey], [ex, ey],
+  [-48, -14], [48, -14], [-72, -96], [72, -96], [-44, 8], [44, 8]];
+}
+
 /* ===== Game instance state ===== */
 let ctx = null;
 let pet = null;
@@ -374,26 +382,34 @@ function mount(gameCtx){
    ctx.layout();
    const petG = G(stage, drawBaseAnimal(false), 0, PET_Y, PET_S);
    const keys = Object.keys(BANDAIDS);
+   const flying = []; // band-aids still on their way, so quick taps don't share a spot
+   let nextSpot = 0;
    const items = setTray(keys, { art: k => `<g transform="scale(.95)">${BANDAIDS[k]}</g>` });
 
    const it = dragger({
     can: () => true,
     art: k => BANDAIDS[k],
-    hit: p => Math.hypot(p.x / 165, (p.y - 30) / 145) < 1,
+    hit: p => Math.hypot(p.x / 200, (p.y - 25) / 165) < 1, // the whole pet, ears to tummy
     drop(g, p, f){
      let x, y;
      if(!p){
-      x = rnd(-58, 58);
-      y = rnd(-106, -44);
+      // A tap fills the next empty spot
+      const spots = aidSpots(pet.char.id);
+      const free = spots.find(s => !pet.bandaids.concat(flying).some(b => Math.hypot(b.x - s[0], b.y - s[1]) < 20));
+      [x, y] = free || spots[nextSpot++ % spots.length];
      }else{
-      x = clamp(p.x / PET_S, -66, 66);
-      y = clamp((p.y - PET_Y) / PET_S, -120, -24);
+      // A drag stays where the child puts it
+      x = clamp(p.x / PET_S, -124, 124);
+      y = clamp((p.y - PET_Y) / PET_S, -158, 12);
      }
+     const spot = { x, y };
+     flying.push(spot);
      const tx = x * PET_S;
      const ty = PET_Y + y * PET_S;
-     const r = rnd(-26, 26);
+     const r = rnd(-18, 18);
      fly(f, tx, ty, .62 * PET_S, f.p.y > view.ty - 90 ? 330 : 110, () => {
       f.remove();
+      flying.splice(flying.indexOf(spot), 1);
       pet.bandaids.push({ k: g.key, x, y, r });
       if(pet.bandaids.length > 12) pet.bandaids.shift();
       petG.innerHTML = drawBaseAnimal(false);
