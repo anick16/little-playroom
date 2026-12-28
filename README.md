@@ -144,4 +144,9 @@ play.home.lab {
 
 Licensed under the [MIT License](LICENSE).
 
-Built-in English voice prompts in `audio/en/` were generated locally using the open-weight [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) model (`af_heart` voice), licensed under Apache 2.0 (see [audio/en/LICENSE.txt](audio/en/LICENSE.txt)).
+Built-in English voice prompts in `audio/en/` (a git submodule: [little-playroom-audio](https://github.com/anick16/little-playroom-audio)) were generated locally using the open-weight [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) model (`af_heart` voice), licensed under Apache 2.0 (see [audio/en/LICENSE.txt](https://github.com/anick16/little-playroom-audio/blob/main/en/LICENSE.txt)).
+
+
+## Cloning
+
+Voice clips live in a submodule, so clone with `git clone --recurse-submodules <url>` (or run `git submodule update --init` afterwards). When regenerating voices, commit inside `audio/` first, then commit the updated `audio` pointer here. Deploy builds must also check out submodules (e.g. `actions/checkout` with `submodules: true`).

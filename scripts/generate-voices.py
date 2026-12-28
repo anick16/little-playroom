@@ -184,7 +184,7 @@ def trim_silence(samples: np.ndarray, sr: int, tight: bool) -> np.ndarray:
     return trimmed
 
 
-def encode_mp3(samples: np.ndarray, sr: int, out_path: Path):
+def encode_mp3(samples: np.ndarray, sr: int, out_path: Path, bitrate: str = "48k"):
     cmd = [
         "ffmpeg",
         "-y",
@@ -201,7 +201,7 @@ def encode_mp3(samples: np.ndarray, sr: int, out_path: Path):
         "-codec:a",
         "libmp3lame",
         "-b:a",
-        "48k",
+        bitrate,
         str(out_path),
     ]
     subprocess.run(cmd, input=samples.astype("<f4").tobytes(), check=True)
@@ -223,8 +223,14 @@ def load_existing_pack() -> dict[str, str]:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--force", action="store_true", help="Regenerate all MP3 files")
+    parser.add_argument("--bitrate", default="48k", help="MP3 bitrate, e.g. 32k (default 48k)")
+    parser.add_argument("--out-dir", default=None, help="Write clips and pack.js here instead of audio/en (e.g. a separate audio repo)")
     args = parser.parse_args()
 
+    global OUT_DIR, PACK_JS
+    if args.out_dir:
+        OUT_DIR = Path(args.out_dir).resolve()
+        PACK_JS = OUT_DIR / "pack.js"
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     lines = extract_lines()
     prev_pack = load_existing_pack()
@@ -243,7 +249,7 @@ def main():
         spd = 1.04 if is_short_token else SPEED
         samples, sr = kokoro.create(text, voice=VOICE, speed=spd, lang="en-us")
         trimmed = trim_silence(samples, sr, tight=is_short_token)
-        encode_mp3(trimmed, sr, out_path)
+        encode_mp3(trimmed, sr, out_path, args.bitrate)
         generated += 1
 
     # Remove orphaned mp3s no longer in lines
