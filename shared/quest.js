@@ -71,7 +71,7 @@ function create(game){
   if(!s) return null;
   const wide = v.W >= 860;
   const w = wide ? Math.min(560, v.W - 260) : Math.min(470, v.W - 190);
-  const phone = v.H > v.W * 1.8; // the corner buttons reach further down on a narrow screen
+  const phone = v.k < .7; // the corner buttons reach further down on a phone screen
   const y = -v.cy + (low ? (wide ? 176 : phone ? 300 : 190) : (wide ? 50 : phone ? 222 : 92));
   const words = game.words();
   const icon = revealed() ? game.icon(s, 22) : txt('?', 34, '#FFF9E6', 12);
@@ -110,7 +110,7 @@ function create(game){
    const v = ctx.view;
    const layer = ctx.layers.stage;
    layer.innerHTML = '';
-   const bottom = v.H - v.cy, safeTop = -v.cy + (v.W >= 860 ? 60 : v.H > v.W * 1.8 ? 200 : 110);
+   const bottom = v.H - v.cy, safeTop = -v.cy + (v.W >= 860 ? 60 : v.k < .7 ? 200 : 110);
    ctx.G(layer, `<rect x="${-v.W / 2 - 4}" y="${-v.cy - 4}" width="${v.W + 8}" height="${v.H + 8}" fill="#141C46"/>`);
    ctx.G(layer, txt(game.title, v.W >= 860 ? 44 : 38, '#FFF8DC'), 0, safeTop);
    const top = safeTop + 40, space = bottom - 130 - top;
@@ -139,9 +139,9 @@ function create(game){
     let el = target;
     while(el && !(el.getAttribute && el.getAttribute('data-act'))) el = el.parentNode;
     const act = el && el.getAttribute('data-act');
-    if(act === 'questBack') onBack();
+    if(act === 'questBack'){ Playroom.audio && Playroom.audio.snd && Playroom.audio.snd.pop(); onBack(); }
     else if(act === 'questStage'){
-     if(start(+el.getAttribute('data-i'))) onStart();
+     if(start(+el.getAttribute('data-i'))){ Playroom.audio && Playroom.audio.snd && Playroom.audio.snd.pop(); onStart(); }
      else ctx.say('q_locked');
     }
    }

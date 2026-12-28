@@ -804,6 +804,7 @@ function goMap(){
    showWordLabels() ? px : (v.W / 2 - 74),
    hy
   );
+  quest.button(hudLayer, v.W / 2 - 62, v.H - v.cy - 164);
  }
 
  function playSunOrderWave(){
@@ -947,7 +948,6 @@ function goMap(){
   hudLayer = ctx.G(ctx.layers.stage, '');
   renderMissionBubble(v);
   renderHud(v);
-  quest.button(hudLayer, v.W / 2 - 62, v.H - v.cy - 164);
  }
 
  function highlightNearest(x, y){
@@ -1031,8 +1031,8 @@ function goMap(){
   });
  });
 
- ctx.setScreen({
-  say: 'home',
+ const mapScreen = {
+  say: quest.active() ? quest.step().line : 'home',
   down(p, id, target){
    if(flying) return;
    const actEl = getAct(target);
@@ -1045,7 +1045,7 @@ function goMap(){
    }
    if(act === 'questOpen'){ sound.pop(); openQuests(); return; }
    if(act === 'questSpeak'){ sound.pop(); quest.sayStep(); return; }
-   if(act === 'questStop'){ sound.pop(); quest.stop(); draw(); return; }
+   if(act === 'questStop'){ sound.pop(); quest.stop(); mapScreen.say = 'home'; draw(); return; }
    if(act === 'missionSpeak'){
     const m = getCurrentMission();
     sound.pop();
@@ -1127,7 +1127,8 @@ function goMap(){
    const dest = planetPos[targetId] || planetPos.jupiter || { x: 0, y: 0 };
    return [[rx, ry], [dest.x, dest.y]];
   }
- });
+ };
+ ctx.setScreen(mapScreen);
 
  if(quest.active()) quest.sayStep();
  else ctx.say('home');

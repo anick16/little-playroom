@@ -722,7 +722,11 @@ function enterDive(){
  whisperG.setAttribute('pointer-events', 'none');
  const modalG = ctx.G(stage, '');
 
- activeMissionRefresh = () => renderMissionBubble(missionG, ctx.view);
+ let diveScreen = null;
+ activeMissionRefresh = () => {
+  renderMissionBubble(missionG, ctx.view);
+  if(diveScreen) diveScreen.say = quest.active() ? quest.step().line : 'dive';
+ };
 
  function redrawSub(){
   subArt.innerHTML = submarineSvg(state.pilot, 1.0, headlightOn);
@@ -878,7 +882,7 @@ function enterDive(){
   drawBottomBar(ctx.view);
   trackMission('snap_2_photos', 1);
   if(!questDid('photo', cid)) questGuess('photo', cid);
-  if(cid === 'whale') questDid('find', cid);
+  if(cid === 'whale' && !questDid('find', cid)) questGuess('find', cid);
  }
 
  function triggerDiscover(entOrId, sx, sy){
@@ -972,7 +976,7 @@ function enterDive(){
   drawDepthMeter(v);
   renderMissionBubble(missionG, v);
   questBtnG.innerHTML = '';
-  quest.button(questBtnG, v.W / 2 - 58, -v.cy + (v.H > v.W * 1.8 ? 320 : 168));
+  quest.button(questBtnG, v.W / 2 - 58, -v.cy + (v.W < 860 && v.k < .7 ? 320 : Math.max(168, 96 / v.k + 46)));
   drawBottomBar(v);
   drawCameraButton(v);
  }
@@ -1248,7 +1252,7 @@ function enterDive(){
       spawnCountPop(ctx.layers.fx, ent.x, ent.y + worldShiftY - 34, feedCount);
       if(feedCount <= 6) speakLine(countWord(feedCount));
       trackMission('feed_3', 1);
-      questDid('feed', def.id);
+      if(!questDid('feed', def.id)) questDid('find', def.id);
       if(!ent.found){
        ent.found = true;
        triggerDiscover(ent, ent.x, ent.y);
@@ -1297,10 +1301,13 @@ function enterDive(){
     const dot = (dx * Math.cos(rad) + dy * Math.sin(rad)) / Math.max(1, distSub);
     const inBeam = headlightOn && distSub < 380 && dot > 0.72;
     if(inBeam){
+     const prevLit = ent.litProg;
      ent.litProg = Math.min(1, ent.litProg + dt * 1.45);
      if(ent.litProg >= 1 && !ent.found){
       ent.found = true;
       triggerDiscover(ent, ent.x, ent.y);
+     }else if(prevLit < 1 && ent.litProg >= 1 && ent.found){
+      questDid('find', def.id);
      }
     }else{
      ent.litProg = Math.max(0, ent.litProg - dt * 0.5);
@@ -1376,7 +1383,7 @@ function enterDive(){
   }
  });
 
- ctx.setScreen({
+ diveScreen = {
   say: quest.active() ? quest.step().line : 'dive',
   down(p, id, t){
    const actEl = getAct(t);
@@ -1402,7 +1409,7 @@ function enterDive(){
    }
    if(act === 'questOpen'){ sound.pop(); openQuests(); return; }
    if(act === 'questSpeak'){ sound.pop(); quest.sayStep(); return; }
-   if(act === 'questStop'){ sound.pop(); quest.stop(); renderMissionBubble(missionG, ctx.view); return; }
+   if(act === 'questStop'){ sound.pop(); quest.stop(); activeMissionRefresh(); return; }
    if(act === 'buoy' && quest.active()){ sound.buoyBell(); quest.sayStep(); return; }
    if(act === 'missionSpeak' || act === 'buoy'){
     if(act === 'buoy') sound.buoyBell();
@@ -1471,9 +1478,10 @@ function enterDive(){
     const ent = entities.find(e => e.def.id === cid);
     if(!ent) return;
     const want = quest.step();
-    if(want && want.kind === 'find' && ent.found){
-     if(cid === want.target){ questDid('find', cid); return; }
-     if(questGuess('find', cid)){ sound.pop(); ctx.say('q_no', true); return; }
+    if(want && want.kind === 'find'){
+     const visible = !ent.def.glows || ent.def.zone !== 'dark' || ent.found || ent.litProg > 0.35;
+     if(cid === want.target && ent.found){ questDid('find', cid); return; }
+     if(cid !== want.target && visible && questGuess('find', cid)){ sound.pop(); ctx.say('q_no', true); return; }
     }
     if(want && want.kind === 'find' && cid === want.target && ent.def.mech === 'food' && !ent.found){
      sound.pop();
@@ -1578,7 +1586,8 @@ function enterDive(){
   },
   layout: draw,
   hint: () => [[subX + 120, subY - ctx.view.cy - camY + 120]]
- });
+ };
+ ctx.setScreen(diveScreen);
 
  if(token !== sceneToken) return;
  ctx.idle();
