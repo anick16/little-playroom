@@ -141,7 +141,12 @@ As games grow beyond ~1,000 lines, split them into plain `<script>` files (still
 2. `games/<id>/art.js` — pure SVG artwork helpers
 3. `games/<id>/game.js` — scene logic and `Playroom.register(...)`
 
+Very large games can also split scenes into extra files loaded before `game.js` (for example, `space-explorer` uses `scenes.js`, `builder.js`, `passport.js`, and `ocean-dive` uses `dive.js`, `aquarium.js`, `book.js`).
+
 List them in order in `games/list.js`: `{ id: 'my-game', scripts: ['data.js', 'art.js', 'game.js'] }`. Pictures or extra pages go in `offline: ['picture.png']`.
+
+### Standalone Exception: `games/little-house/`
+Little House is the only game hosted as its own page (`games/little-house/index.html`) because it has a scrolling world, throw physics, and dynamically composed `speechSynthesis` wishes that do not map cleanly to fixed `ctx.say(...)` keys. Its `game.js` provides the dashboard tile and Treasure Box sync, and its page reads the Playroom's `voice` mute and `lp-tts-voice` preferences. New games should always use the normal `Playroom.register(...)` + `shared/core.js` setup above instead of copying this pattern.
 
 ---
 
@@ -159,6 +164,7 @@ List them in order in `games/list.js`: `{ id: 'my-game', scripts: ['data.js', 'a
 | `ctx.showOK(fn)` / `ctx.positionOK()` | Pulsing green checkmark button |
 | `ctx.burst(x, y, cols, n)` | Celebration particle pop (respects reduced motion) |
 | `ctx.drawPips(steps, si)` | Step progress dots at the top of the screen |
+| `ctx.loop(fn, maxDt)` | Epoch-safe `requestAnimationFrame` loop passing `(dt, t)` in seconds; auto-cancelled on `clearAll()` / game exit and returns a `stop()` function |
 | `ctx.later(fn, ms)` / `ctx.tween(...)` / `ctx.fly(...)` | Epoch-safe timers & animations (auto-cancelled on exit) |
 
 ---
