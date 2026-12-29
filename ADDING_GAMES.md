@@ -183,4 +183,4 @@ if (Playroom.progress) {
 const showWords = Playroom.progress ? Playroom.progress.getWordLabels() : true;
 ```
 
-Prefixes already in use: `space:`, `ocean:`, `kitchen:`, `dress:`, `pet:`, `house:`, `bunnyhop:`, `numtrain:`, `lilyhop:`, `clock:`, `zoom:`, `daily:`. Never rename a `save.key`, `prefix`, treasure `key` or joke/cheer `id` once it is live: children's saves and the voice clips are matched by them.
+Prefixes already in use: `space:`, `ocean:`, `kitchen:`, `dress:`, `pet:`, `house:`, `shape:`, `bunnyhop:`, `numtrain:`, `lilyhop:`, `clock:`, `zoom:`, `daily:`. Never rename a `save.key`, `prefix`, treasure `key` or joke/cheer `id` once it is live: children's saves and the voice clips are matched by them.
