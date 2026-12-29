@@ -41,6 +41,7 @@ Installing it on your home screen gives you a full-screen app icon that works of
 - **Dress-Up** — Style Bear, Bunny, and Frog with classic, Space, and Ocean hats, glasses, outfits, stickers, and wear your favorite hat inside the Rocket and Submarine.
 - **Pet Care** — Wash, rinse, dry, brush, bandage, and treat muddy animal friends.
 - **Little House** — A cozy, scrolling pretend-play cottage (standalone page under `games/little-house/`).
+- **Shapes & Colours** — Big, forgiving wooden shape and colour sorting for toddlers, starting with 3 large shapes, tap + drag support, and wrong pieces that gently float back (ages 2–4).
 
 ## Grown-ups Panel & Home Treasure Box
 
@@ -59,13 +60,13 @@ Hold the small **gear** button in the top-left corner of the Playroom home scree
 > Existing Little Kitchen recordings remain intact because `little-kitchen` uses `voicePrefix: ''` and keeps the same IndexedDB database (`little-kitchen`).
 
 ### Home Treasure Box
-Tap the shiny **Treasure Chest** on the teal shelf next to Bear, Bunny, and Frog to open the full-screen **Sticker & Keepsake Album** collecting rewards from all 11 games (tap unlocked keepsakes to hear themed jokes, growth-mindset cheers, and funny Space Explorer facts):
+Tap the shiny **Treasure Chest** on the teal shelf next to Bear, Bunny, and Frog to open the full-screen **Sticker & Keepsake Album** collecting rewards from all 12 games (tap unlocked keepsakes to hear themed jokes, growth-mindset cheers, and funny Space Explorer facts):
 - **Space:** Planet stickers, your custom silly planet & mission badge
 - **Ocean:** Discovered sea creatures, underwater photos, rare surprises & mission badge
-- **Stars:** Kitchen Chef Stars, Dress-Up Stars, Pet Care Hearts, Little House Wish Stars, Bunny Hop world keepsakes, Number Train Golden Tickets, Lily-Pad Hop Pond Stars, Playroom Clock Stars & Build & Zoom Cups
+- **Stars:** Kitchen Chef Stars, Dress-Up Stars, Pet Care Hearts, Little House Wish Stars, Shape Stars, Bunny Hop world keepsakes, Number Train Golden Tickets, Lily-Pad Hop Pond Stars, Playroom Clock Stars & Build & Zoom Cups
 - **Daily:** Daily surprise visitors caught in Space Explorer & Ocean Dive
 
-Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`, `bh-state-v1`, `nt-state-v1`, `lph-state-v1`, `pc-state-v1`, `bz-state-v1`) are automatically synced into `lp-progress-v1` with nothing lost.
+Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`, `ss-state-v1`, `bh-state-v1`, `nt-state-v1`, `lph-state-v1`, `pc-state-v1`, `bz-state-v1`) are automatically synced into `lp-progress-v1` with nothing lost.
 
 ## Folder Layout
 
@@ -95,6 +96,7 @@ Existing saves (`se-state-v1`, `od-state-v1`, `lh-state`, `bh-state-v1`, `nt-sta
     ├── pet-care/game.js          # Pet Care (wash, rinse, dry, brush, bandage, treat)
     ├── dress-up/game.js          # Dress-Up (classic, Space & Ocean hats/outfits, photo)
     ├── little-house/             # Standalone pretend-play house (+ launcher game.js)
+    ├── shape-sorter/game.js      # Shapes & Colours (toddler shape & colour matching)
     ├── space-explorer/           # Space Explorer (data.js, art.js, scenes.js, builder.js, passport.js, game.js)
     ├── ocean-dive/               # Ocean Dive (data.js, art.js, dive.js, aquarium.js, book.js, game.js)
     ├── bunny-hop/                # Bunny Hop Adventure (data.js, art.js, game.js)

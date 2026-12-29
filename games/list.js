@@ -17,6 +17,7 @@ const LIST = [
  { id: 'pet-care' },
  { id: 'dress-up' },
  { id: 'little-house', offline: ['', 'index.html', 'icon.png', 'manifest.webmanifest'] },
+ { id: 'shape-sorter' },
  { id: 'space-explorer', scripts: ['data.js', 'art.js', 'scenes.js', 'builder.js', 'passport.js', 'game.js'] },
  { id: 'ocean-dive', scripts: ['data.js', 'art.js', 'dive.js', 'aquarium.js', 'book.js', 'game.js'] },
  { id: 'bunny-hop', scripts: ['data.js', 'art.js', 'game.js'] },
