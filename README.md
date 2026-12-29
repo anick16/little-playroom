@@ -2,6 +2,10 @@
 
 A cozy, ad-free collection of mini-games for young kids (ages 2–7) — no accounts, no external links, no fail states, no countdown timers, tap works alongside drag, and full offline play.
 
+<p align="center">
+  <img src="site/home.webp" alt="Little Playroom game shelf with twelve games, Bear, Bunny, Frog, and Treasure Chest" width="760">
+</p>
+
 ## Play Online
 
 **[https://littleplayroom.app/play/](https://littleplayroom.app/play/)** (the games) — the main page, [littleplayroom.app](https://littleplayroom.app/), explains it all to parents.
@@ -29,6 +33,11 @@ Installing it on your home screen gives you a full-screen app icon that works of
 - **It works offline:** After opening it once, the games are saved on the device for flights, car rides, or spotty Wi-Fi.
 
 ## Included Games
+
+| Ages 2–4 | Ages 4–6 | Ages 5–7 |
+| :---: | :---: | :---: |
+| <img src="site/shape-sorter.webp" alt="Shapes & Colours" width="240"><br>**Shapes & Colours** | <img src="site/space-explorer.webp" alt="Space Explorer" width="240"><br>**Space Explorer** | <img src="site/number-train.webp" alt="Number Train" width="240"><br>**Number Train** |
+| <img src="site/little-house.webp" alt="Little House" width="240"><br>**Little House** | <img src="site/ocean-dive.webp" alt="Ocean Dive" width="240"><br>**Ocean Dive** | <img src="site/playroom-clock.webp" alt="Playroom Clock" width="240"><br>**Playroom Clock** |
 
 - **Bunny Hop** — Run, hop, and glide through Meadow, Beach, and Snow to collect Bear's party invitations, find hidden golden acorns and surprise boxes, and build your own levels.
 - **Build & Zoom** — Build one of six vehicles (car, jeep, pickup, race car, garbage truck, fire truck) from wheels, extras and paint, then drive nine roads that open one after another: Backyard Hills, Muddy Creek, Timber Ridge, Snowy Pass, Night Rally, Pack Smart, Cake Delivery, Big Gap and Grand Rally. The later ones ask for planning what to pack, a gentle touch with a cake and a run-up for a big jump, with gold stars for clean drives. The Road Maker lets a child lay out their own road. Mud, water, steep hills, ice, snow piles and dark tunnels each need a different part, and the car waits kindly while you swap it. Finishing a road wins a new part for the garage. Has a mode where the car drives itself for little ones.
