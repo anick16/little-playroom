@@ -25,6 +25,7 @@ Short guidelines for AI coding tools adding or editing games in **Little Playroo
 
 ## Before Finishing
 
+0. Run `node scripts/check.js --base origin/main` — it automates items 1–3 below (CI runs it on every PR). Items 4 is still manual.
 1. Run `node --check` on every modified JS file.
 2. Confirm every file in `games/list.js`, every `<script>` path in `play/index.html` and every entry in `sw.js` `ASSETS` exists on disk.
 3. Verify the cache version `C` in `sw.js` was bumped if any cached file changed.
