@@ -67,7 +67,7 @@
 <script src="../shared/core.js"></script>
 <script src="../dashboard.js"></script>
 <script>
- if(Playroom.start && Playroom.progress.registerSave && Playroom.rewards.add && Playroom.asset){
+ if(Playroom.start && Playroom.progress.registerSave && Playroom.rewards.add && Playroom.asset && Playroom.loop){
   Playroom.start(); // loads every game in games/list.js, then opens the shelf
   try{ sessionStorage.removeItem('lp-refresh'); }catch(e){}
  }else{

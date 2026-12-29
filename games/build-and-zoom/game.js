@@ -12,7 +12,7 @@ let ctx = null;
 let st = null;
 let screen = 'garage';
 let tab = 'body';
-let rafId = 0;
+let stopDriveLoop = null;
 let cleanKeys = null;
 let picked = 0; // the road maker's chosen slot
 let introDone = false;
@@ -32,8 +32,7 @@ const text = (s, size, fill, y = 0) => `<text y="${y}" text-anchor="middle" font
 const pill = (w, h, fill, stroke) => `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="4"/>`;
 
 function stopDriving(){
- cancelAnimationFrame(rafId);
- rafId = 0;
+ if(stopDriveLoop){ stopDriveLoop(); stopDriveLoop = null; }
  if(cleanKeys){ cleanKeys(); cleanKeys = null; }
 }
 
@@ -882,15 +881,11 @@ function drive(place, packed){
  addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', drop);
  cleanKeys = () => { removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', drop); };
 
- let prev = 0;
  tick(0);
- rafId = requestAnimationFrame(function step(ms){
+ stopDriveLoop = ctx.loop(dt => {
   if(screen !== 'drive' || !ctx) return;
-  const dt = prev ? Math.min(.034, (ms - prev) / 1000) : .016;
-  prev = ms;
-  rafId = requestAnimationFrame(step);
   tick(dt);
- });
+ }, 0.034);
  ctx.say(place.cake && !st.easy ? 'cake' : place.rally ? 'rally' : st.easy ? 'easy' : 'drive');
  ctx.idle();
 }

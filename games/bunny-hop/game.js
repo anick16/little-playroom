@@ -137,40 +137,14 @@ function sfx(){
 let ctx = null;
 let state = null;
 let sound = null;
-let rafId = 0;
-let tickFn = null;
-let prevT = 0;
 let sceneToken = 0;
 let keyCleanup = null;
 
-function stopLoop(){
- if(rafId){
-  cancelAnimationFrame(rafId);
-  rafId = 0;
- }
- tickFn = null;
+function clearKeys(){
  if(keyCleanup){
   keyCleanup();
   keyCleanup = null;
  }
-}
-
-function startLoop(fn){
- stopLoop();
- tickFn = fn;
- prevT = 0;
- const token = sceneToken;
- function step(ms){
-  if(!ctx || token !== sceneToken || !tickFn) return;
-  const t = ms / 1000;
-  const dt = prevT ? Math.min(0.04, t - prevT) : 0.016;
-  prevT = t;
-  tickFn(dt, t);
-  if(ctx && token === sceneToken && tickFn){
-   rafId = requestAnimationFrame(step);
-  }
- }
- rafId = requestAnimationFrame(step);
 }
 
 function worldAcornCount(worldId){
@@ -191,7 +165,7 @@ function worldCompleteCount(worldId){
 /* ===== SCENE 1: World & Level Hub ===== */
 function goHub(){
  sceneToken++;
- stopLoop();
+ clearKeys();
  ctx.clearAll();
  ctx.layers.tray.innerHTML = '';
  ctx.layers.cust.innerHTML = '';
@@ -372,7 +346,7 @@ function goHub(){
 /* ===== SCENE 2: Playable Platformer (9 Levels + Custom Levels + Secret Caves!) ===== */
 function enterLevel(levelDef, opts = {}){
  sceneToken++;
- stopLoop();
+ clearKeys();
  ctx.clearAll();
  ctx.layers.tray.innerHTML = '';
  ctx.layers.cust.innerHTML = '';
@@ -814,7 +788,7 @@ function enterLevel(levelDef, opts = {}){
 
  const GRAVITY = 1380;
 
- startLoop((dt, t) => {
+ ctx.loop((dt, t) => {
   if(finished){
    return;
   }
@@ -1229,7 +1203,7 @@ function enterLevel(levelDef, opts = {}){
   /* Smooth camera follow */
   camX += (levelCam(v) - camX) * Math.min(1, dt * 6.5);
   ctx.put(worldG, -camX, worldOriginY);
- });
+ }, 0.04);
 
  ctx.setScreen({
   say: isCustom ? 'builder' : levelDef.world,
@@ -1284,7 +1258,7 @@ function enterLevel(levelDef, opts = {}){
 /* ===== SCENE 3: World Party Celebration ===== */
 function enterParty(worldId){
  sceneToken++;
- stopLoop();
+ clearKeys();
  ctx.clearAll();
  ctx.layers.tray.innerHTML = '';
  ctx.layers.cust.innerHTML = '';
@@ -1376,13 +1350,13 @@ function enterParty(worldId){
  ctx.say('party', true);
  ctx.burst(0, -40, colors, 24);
 
- startLoop((_dt, t) => {
+ ctx.loop((_dt, t) => {
   balloons.forEach(b => {
    if(b.g && b.g.isConnected){
     ctx.put(b.g, b.x + Math.sin(t * 1.4 + b.ph) * 14, b.y + Math.sin(t * 2.1 + b.ph) * 10);
    }
   });
- });
+ }, 0.04);
 
  ctx.setScreen({
   say: 'party',
@@ -1413,7 +1387,7 @@ function enterParty(worldId){
 /* ===== SCENE 4: Level Builder (drag/tap tiles + auto-bridge helper + 4 save slots!) ===== */
 function enterBuilder(slotIdx = 0){
  sceneToken++;
- stopLoop();
+ clearKeys();
  ctx.clearAll();
  ctx.layers.tray.innerHTML = '';
  ctx.layers.cust.innerHTML = '';
@@ -1703,7 +1677,7 @@ function mount(c){
 }
 
 function unmount(){
- stopLoop();
+ clearKeys();
  ctx = null;
  state = null;
  sound = null;

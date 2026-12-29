@@ -12,7 +12,8 @@ Short guidelines for AI coding tools adding or editing games in **Little Playroo
 - **A game describes itself.** Its save key, treasures, treasure art, jokes and cheers go in its own `Playroom.register(...)`, and its files go in `games/list.js`. Do not add game names to `play/index.html`, `sw.js`, `dashboard.js` or `shared/`.
 - **Two pages.** `index.html` is for parents and may link out. `play/index.html` is for children: no outbound links, and no link back to the parent page. Never move the games to another domain or subdomain, because saves and recordings belong to the address.
 - **Build file addresses with `Playroom.asset('games/...')`** in anything `play/index.html` runs, because that page is one folder down.
-- Keep each game isolated in `games/<id>/` (split large games into `data.js`, `art.js`, `game.js` loaded in order).
+- Keep each game isolated in `games/<id>/` (split large games into `data.js`, `art.js`, optional scene files, and `game.js` loaded in order via `games/list.js`).
+- **Standalone exception: `games/little-house/`.** Little House is its own page (`index.html`) because it has a scrolling world, throw physics, and dynamically composed `speechSynthesis` wishes that do not map to fixed `ctx.say` keys. `games/little-house/game.js` handles its dashboard tile and Treasure Box sync, and `games/little-house/index.html` already reads the Playroom’s `voice` mute and `lp-tts-voice` preferences. Do not rewrite it onto `shared/core.js`, and do not copy its standalone pattern for new games.
 
 ## Kid-Friendly Design Rules (Ages 2–7)
 

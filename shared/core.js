@@ -26,6 +26,36 @@ function put(g, x, y, s = 1, r = 0){
 
 /* ===== Epoch-based timing & animations ===== */
 let epoch = 0;
+let loopRaf = 0;
+let loopToken = 0;
+
+function stopLoop(){
+ loopToken++;
+ if(loopRaf){
+  cancelAnimationFrame(loopRaf);
+  loopRaf = 0;
+ }
+}
+
+function loop(fn, maxDt = 0.05){
+ stopLoop();
+ if(typeof fn !== 'function') return stopLoop;
+ const e = epoch;
+ const tok = loopToken;
+ let prevT = 0;
+ function step(ms){
+  if(e !== epoch || tok !== loopToken) return;
+  const t = ms / 1000;
+  const dt = prevT ? Math.min(maxDt, Math.max(0, t - prevT)) : 0.016;
+  prevT = t;
+  fn(dt, t);
+  if(e === epoch && tok === loopToken){
+   loopRaf = requestAnimationFrame(step);
+  }
+ }
+ loopRaf = requestAnimationFrame(step);
+ return () => { if(tok === loopToken) stopLoop(); };
+}
 function later(f, ms){
  const e = epoch;
  return setTimeout(() => { if(e === epoch) f(); }, ms);
@@ -305,6 +335,7 @@ function drawPips(steps, si){
 
 function clearAll(){
  epoch++;
+ stopLoop();
  clearTimeout(idleT);
  drags.clear();
  activePointers.clear();
@@ -413,6 +444,7 @@ function resetStage(){
 }
 
 function unmountActive(){
+ stopLoop();
  if(activeGame && typeof activeGame.unmount === 'function'){
   try{ activeGame.unmount(); }catch(e){}
  }
@@ -493,6 +525,7 @@ function openGame(id){
   idle,
   layout,
   later,
+  loop,
   tween,
   fly,
   G,
@@ -620,6 +653,8 @@ Object.assign(Playroom, {
  G,
  put,
  later,
+ loop,
+ stopLoop,
  tween,
  fly,
  clearAll,
